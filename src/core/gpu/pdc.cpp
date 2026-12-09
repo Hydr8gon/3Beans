@@ -20,6 +20,17 @@
 #include <cstring>
 #include "../core.h"
 
+void Pdc::reset() {
+    // Reset relevant state for a system reboot
+    memset(screenBases, 0, sizeof(screenBases));
+    memset(pdcFramebufLt0, 0, sizeof(pdcFramebufLt0));
+    memset(pdcFramebufLt1, 0, sizeof(pdcFramebufLt1));
+    memset(pdcFramebufFormat, 0, sizeof(pdcFramebufFormat));
+    memset(pdcInterruptType, 0, sizeof(pdcInterruptType));
+    memset(pdcFramebufSelAck, 0, sizeof(pdcFramebufSelAck));
+    memset(pdcFramebufStep, 0, sizeof(pdcFramebufStep));
+}
+
 uint32_t *Pdc::getFrame() {
     // Get the next frame in the queue when one is ready
     if (!ready.load()) return nullptr;

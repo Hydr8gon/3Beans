@@ -19,6 +19,16 @@
 
 #include "../core.h"
 
+void Pxi::reset() {
+    // Reset relevant state for a system reboot
+    for (int i = 0; i < 2; i++) {
+        fifos[i] = {};
+        pxiSync[i] = 0;
+        pxiCnt[i] = 0x101;
+        pxiRecv[i] = 0;
+    }
+}
+
 uint32_t Pxi::readRecv(bool arm9) {
     // Ensure the FIFO is enabled
     if (~pxiCnt[arm9] & BIT(15))

@@ -27,6 +27,7 @@ class Core;
 class Y2r {
 public:
     Y2r(Core &core, bool id): core(core), id(id) {}
+    void reset();
     void update();
 
     uint32_t readCnt() { return y2rCnt; }

@@ -20,6 +20,15 @@
 #include <cstring>
 #include "../core.h"
 
+void Sha::reset() {
+    // Reset relevant state for a system reboot
+    memset(shaHash, 0, sizeof(shaHash));
+    inFifo = outFifo = {};
+    shaCnt = shaBlkcnt = 0;
+    fifoValue = fifoMask = 0;
+    scheduled = fifoRunning = false;
+}
+
 void Sha::hash1(uint32_t *src) {
     // Generate the rest of the input based on existing values
     for (int i = 16; i < 80; i++) {

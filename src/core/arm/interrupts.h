@@ -28,6 +28,7 @@ public:
     uint8_t cfg11MpBootcnt[2] = {};
 
     Interrupts(Core &core): core(core) {}
+    void reset();
 
     void sendInterrupt(CpuId id, int type);
     void checkInterrupt(CpuId id) { sendInterrupt(id, -1); }

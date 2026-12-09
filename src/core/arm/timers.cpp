@@ -17,7 +17,24 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
 #include "../core.h"
+
+void Timers::reset() {
+    // Reset relevant state for a system reboot
+    memset(endCyclesMp, 0, sizeof(endCyclesMp));
+    memset(endCyclesTm, 0, sizeof(endCyclesTm));
+    memset(timers, 0, sizeof(timers));
+    memset(shifts, 1, sizeof(shifts));
+    memset(countUp, 0, sizeof(countUp));
+    memset(mpReload, 0, sizeof(mpReload));
+    memset(mpCounter, 0, sizeof(mpCounter));
+    memset(mpTmcnt, 0, sizeof(mpTmcnt));
+    memset(mpTmirq, 0, sizeof(mpTmirq));
+    memset(tmCntL, 0, sizeof(tmCntL));
+    memset(tmCntH, 0, sizeof(tmCntH));
+    mpScale = 1;
+}
 
 void Timers::resetCycles() {
     // Adjust timer end cycles for a global cycle reset

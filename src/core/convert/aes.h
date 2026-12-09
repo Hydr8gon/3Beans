@@ -27,6 +27,7 @@ class Core;
 class Aes {
 public:
     Aes(Core &core);
+    void reset();
 
     void autoBoot();
     void update();

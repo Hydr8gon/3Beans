@@ -27,6 +27,24 @@ template void Cp15::write(CpuId, uint32_t, uint8_t);
 template void Cp15::write(CpuId, uint32_t, uint16_t);
 template void Cp15::write(CpuId, uint32_t, uint32_t);
 
+void Cp15::reset() {
+    // Reset relevant state for a system reboot
+    memset(exceptAddrs, 0, sizeof(exceptAddrs));
+    memset(mmuMaps, 0, sizeof(mmuMaps));
+    memset(tcmMap, 0, sizeof(tcmMap));
+    memset(mmuEnables, 0, sizeof(mmuEnables));
+    memset(tlbBase0Regs, 0, sizeof(tlbBase0Regs));
+    memset(tlbBase1Regs, 0, sizeof(tlbBase1Regs));
+    memset(tlbCtrlRegs, 0, sizeof(tlbCtrlRegs));
+    memset(physAddrRegs, 0, sizeof(physAddrRegs));
+    memset(threadIdRegs, 0, sizeof(threadIdRegs));
+    ctrlRegs[ARM11A] = ctrlRegs[ARM11B] = ctrlRegs[ARM11C] = ctrlRegs[ARM11D] = 0x54078;
+    ctrlRegs[ARM9] = 0x78;
+    dtcmRead = dtcmWrite = itcmRead = itcmWrite = false;
+    dtcmAddr = dtcmSize = itcmSize = 0;
+    dtcmReg = itcmReg = 0;
+}
+
 uint8_t *Cp15::getReadPtr(CpuId id, uint32_t address) {
     // Get a readable memory pointer to use for caching
     if (id == ARM9) return tcmMap[address >> 12].read;

@@ -17,11 +17,29 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
 #include "../core.h"
 
 Cdma::Cdma(Core &core, CdmaId id): core(core), id(id) {
     // Set the CPU for memory accesses
     cpu = (id == XDMA) ? ARM9 : ARM11;
+}
+
+void Cdma::reset() {
+    // Reset relevant state for a system reboot
+    for (int i = 0; i < 8; i++) fifos[i] = {};
+    memset(ftrs, 0, sizeof(ftrs));
+    memset(csrs, 0, sizeof(csrs));
+    memset(cpcs, 0, sizeof(cpcs));
+    memset(sars, 0, sizeof(sars));
+    memset(dars, 0, sizeof(dars));
+    memset(ccrs, 0, sizeof(ccrs));
+    memset(lc0s, 0, sizeof(lc0s));
+    memset(lc1s, 0, sizeof(lc1s));
+    inten = intEventRis = intmis = fsrc = 0;
+    dbgstatus = dbginst0 = dbginst1 = 0;
+    drqMask = dbgId = 0;
+    burstReq = scheduled = false;
 }
 
 void Cdma::setDrq(uint8_t type) {

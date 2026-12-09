@@ -27,6 +27,22 @@ SdMmc::~SdMmc() {
     if (sd) fclose(sd);
 }
 
+void SdMmc::reset() {
+    // Reset relevant state for a system reboot
+    memset(sdResponse, 0, sizeof(sdResponse));
+    dataFifo16 = {}, dataFifo32 = {};
+    cardStatus = blockLen = 0;
+    curAddress = curBlock = 0;
+    sdCmd = sdCmdParam = 0;
+    sdData16Blkcnt = sdIrqMask = 0;
+    sdData16Blklen = sdErrDetail = sdData16Fifo = 0;
+    sdData32Irq = sdData32Blklen = sdData32Fifo = 0;
+    opCond = 0x80000000;
+    sdPortSelect = 0x200;
+    sdIrqStatus = 0xA0;
+    sdDataCtl = 0x1010;
+}
+
 bool SdMmc::init(SdMmc &other) {
     // Try to open an SD image to share between ports
     other.sd = sd = fopen(Settings::sdPath.c_str(), "rb+");

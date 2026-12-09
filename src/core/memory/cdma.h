@@ -27,12 +27,14 @@ class Core;
 enum CdmaId {
     CDMA0,
     CDMA1,
-    XDMA
+    XDMA,
+    MAX_DMAS
 };
 
 class Cdma {
 public:
     Cdma(Core &core, CdmaId id);
+    void reset();
 
     void setDrq(uint8_t type);
     void clearDrq(uint8_t type);

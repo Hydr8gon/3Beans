@@ -60,8 +60,9 @@ public:
 
     Memory(Core &core): core(core) {}
     ~Memory();
-
     bool init();
+    void reset();
+
     void loadOtp(FILE *file);
     void updateMap(bool arm9, uint32_t start, uint32_t end);
 
@@ -110,7 +111,7 @@ private:
     uint32_t readCfg9Bootenv() { return cfg9Bootenv; }
     uint8_t readCfg9Unitinfo();
     uint32_t readPrngSource(int i);
-    uint32_t readOtpEncrypted(int i) { return otpEncrypted[i]; }
+    uint32_t readOtpEncrypted(int i);
 
     void writeCfg11Wram32kCode(int i, uint8_t value);
     void writeCfg11Wram32kData(int i, uint8_t value);

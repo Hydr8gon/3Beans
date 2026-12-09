@@ -29,6 +29,8 @@ class Core;
 class Pdc {
 public:
     Pdc(Core &core): core(core) {}
+    void reset();
+
     uint32_t *getFrame();
     void drawFrame();
 

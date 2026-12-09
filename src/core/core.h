@@ -58,6 +58,7 @@ enum CoreError {
 enum Task {
     RESET_CYCLES,
     END_FRAME,
+    REBOOT_SYSTEM,
     UPDATE_RUN_FUNC,
     ARM_STOP_CYCLES,
     TEAK_STOP_CYCLES,
@@ -128,7 +129,7 @@ public:
     Aes aes;
     ArmInterp arms[MAX_CPUS];
     Cartridge cartridge;
-    Cdma cdmas[3];
+    Cdma cdmas[MAX_DMAS];
     Cp15 cp15;
     Csnd csnd;
     Dsp *dsp = nullptr;
@@ -169,5 +170,6 @@ private:
 
     void resetCycles();
     void endFrame();
+    void rebootSystem();
     void updateRunFunc();
 };

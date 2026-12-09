@@ -26,6 +26,7 @@ class Core;
 class Ndma {
 public:
     Ndma(Core &core): core(core) {}
+    void reset();
 
     void setDrq(uint8_t type);
     void clearDrq(uint8_t type);

@@ -60,6 +60,17 @@ bool Memory::init() {
     return true;
 }
 
+void Memory::reset() {
+    // Reset relevant state for a system reboot
+    LOG_INFO("Performing system reboot with BOOTENV 0x%X\n", cfg9Bootenv);
+    memset(cfg11Wram32kCode, 0, sizeof(cfg11Wram32kCode));
+    memset(cfg11Wram32kData, 0, sizeof(cfg11Wram32kData));
+    cfg11BrOverlayCnt = cfg11BrOverlayVal = cfg11MpCnt = 0;
+    cfg9Sysprot9 = cfg9Sysprot11 = cfg9Extmemcnt9 = 0;
+    updateMap(false, 0x0, 0xFFFFFFFF);
+    updateMap(true, 0x0, 0xFFFFFFFF);
+}
+
 void Memory::loadOtp(FILE *file) {
     // Load encrypted OTP data from a file
     fread(otpEncrypted, sizeof(uint32_t), 0x40, file);
@@ -113,9 +124,10 @@ void Memory::updateMap(bool arm9, uint32_t start, uint32_t end) {
             map.read = &fcram[address & 0x7FFFFFF]; // 128MB FCRAM
         else if (extend && address >= 0x28000000 && address < 0x30000000)
             map.read = &fcramExt[address & 0x7FFFFFF]; // 128MB extended FCRAM
-        else if (!arm9 && (address < 0x20000 || address >= 0xFFFF0000) && ((address & 0xF000) || !cfg11BrOverlayCnt))
+        else if (!arm9 && (address < 0x20000 || address >= 0xFFFF0000) && (!(cfg9Sysprot11 & BIT(0))
+                || !(address & 0x8000)) && (!cfg11BrOverlayCnt || (address & 0xF000)))
             map.read = &boot11[address & 0xFFFF]; // 64KB ARM11 boot ROM
-        else if (arm9 && address >= 0xFFFF0000)
+        else if (arm9 && address >= 0xFFFF0000 && (!(cfg9Sysprot9 & BIT(0)) || !(address & 0x8000)))
             map.read = &boot9[address & 0xFFFF]; // 64KB ARM9 boot ROM
 
         // Set a pointer to writable memory if it exists at the current address
@@ -185,6 +197,11 @@ uint32_t Memory::readPrngSource(int i) {
     return prngSource[i];
 }
 
+uint32_t Memory::readOtpEncrypted(int i) {
+    // Read encrypted OTP data if it's not disabled
+    return (cfg9Sysprot9 & BIT(1)) ? 0 : otpEncrypted[i];
+}
+
 void Memory::writeCfg11Wram32kCode(int i, uint8_t value) {
     // Write to one of the CFG11_WRAM_32K_CODE registers
     // TODO: handle the ARM-only bit
@@ -242,16 +259,21 @@ void Memory::writeCfg11MpCnt(uint32_t mask, uint32_t value) {
 }
 
 void Memory::writeCfg9Sysprot9(uint8_t value) {
-    // Set bits in the CFG9_SYSPROT9 register and disable sensitive data
+    // Set bits in the CFG9_SYSPROT9 register without clearing
     cfg9Sysprot9 |= (value & 0x3);
-    if (value & BIT(0)) memset(&boot9[0x8000], 0, 0x8000);
-    if (value & BIT(1)) memset(otpEncrypted, 0, sizeof(otpEncrypted));
+
+    // Update the ARM9 memory map in affected regions
+    updateMap(true, 0xFFFF8000, 0xFFFFFFFF);
 }
 
 void Memory::writeCfg9Sysprot11(uint8_t value) {
-    // Set bits in the CFG9_SYSPROT11 register and disable sensitive data
+    // Set bits in the CFG9_SYSPROT11 register without clearing
     cfg9Sysprot11 |= (value & 0x1);
-    if (value & BIT(0)) memset(&boot11[0x8000], 0, 0x8000);
+
+    // Update the ARM11 memory map in affected regions
+    updateMap(false, 0x8000, 0xFFFF);
+    updateMap(false, 0x18000, 0x1FFFF);
+    updateMap(false, 0xFFFF8000, 0xFFFFFFFF);
 }
 
 void Memory::writeCfg9Extmemcnt9(uint32_t mask, uint32_t value) {

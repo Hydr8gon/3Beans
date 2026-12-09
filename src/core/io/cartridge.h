@@ -39,6 +39,7 @@ class Cartridge {
 public:
     Cartridge(Core &core, std::string &cartPath);
     ~Cartridge();
+    void reset();
 
     void updateSave();
     void ntrWordReady();

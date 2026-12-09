@@ -26,6 +26,7 @@ class Core;
 class Input {
 public:
     Input(Core &core): core(core) {}
+    void reset();
 
     void pressKey(int key);
     void releaseKey(int key);

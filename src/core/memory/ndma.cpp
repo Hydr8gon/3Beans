@@ -17,7 +17,22 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
 #include "../core.h"
+
+void Ndma::reset() {
+    // Reset relevant state for a system reboot
+    memset(srcAddrs, 0, sizeof(srcAddrs));
+    memset(dstAddrs, 0, sizeof(dstAddrs));
+    memset(ndmaSad, 0, sizeof(ndmaSad));
+    memset(ndmaDad, 0, sizeof(ndmaDad));
+    memset(ndmaTcnt, 0, sizeof(ndmaTcnt));
+    memset(ndmaWcnt, 0, sizeof(ndmaWcnt));
+    memset(ndmaFdata, 0, sizeof(ndmaFdata));
+    memset(ndmaCnt, 0, sizeof(ndmaCnt));
+    drqMask = 0xFFFF0000;
+    runMask = 0;
+}
 
 bool Ndma::shouldTransfer(int i, uint8_t type) {
     // Check if a channel is enabled and using the triggered DRQ type

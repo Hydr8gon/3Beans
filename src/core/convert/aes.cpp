@@ -44,6 +44,24 @@ Aes::Aes(Core &core): core(core) {
     }
 }
 
+void Aes::reset() {
+    // Reset relevant state for a system reboot
+    memset(keys, 0, sizeof(keys));
+    memset(keysX, 0, sizeof(keysX));
+    memset(keysY, 0, sizeof(keysY));
+    memset(rKey, 0, sizeof(rKey));
+    memset(ctr, 0, sizeof(ctr));
+    memset(cbc, 0, sizeof(cbc));
+    memset(aesIv, 0, sizeof(aesIv));
+    memset(aesMac, 0, sizeof(aesMac));
+    curBlock = curExtra = curKey = 0;
+    writeFifo = readFifo = {};
+    keyFifo = keyXFifo = keyYFifo = {};
+    aesCnt = aesBlkcnt = aesRdfifo = 0;
+    aesKeysel = aesKeycnt = 0;
+    scheduled = false;
+}
+
 uint32_t Aes::scatter8(uint8_t *t, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     // Perform a scatter operation with an 8-bit table
     return (t[(d >> 24) & 0xFF] << 24) | (t[(c >> 16) & 0xFF] << 16) | (t[(b >> 8) & 0xFF] << 8) | t[a & 0xFF];

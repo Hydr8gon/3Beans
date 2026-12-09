@@ -17,6 +17,7 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
 #include "../core.h"
 
 I2c::I2c(Core &core): core(core) {
@@ -30,6 +31,17 @@ I2c::I2c(Core &core): core(core) {
 I2c::~I2c() {
     // Ensure MCU RAM is written
     updateMcuRam();
+}
+
+void I2c::reset() {
+    // Reset relevant state for a system reboot
+    memset(writeCounts, 0, sizeof(writeCounts));
+    memset(devAddrs, 0, sizeof(devAddrs));
+    memset(regAddrs, 0, sizeof(regAddrs));
+    memset(i2cBusData, 0, sizeof(i2cBusData));
+    memset(i2cBusCnt, 0, sizeof(i2cBusCnt));
+    mcuIrqFlags = mcuIrqMask = mcuRamIdx = 0;
+    mcuInc = false;
 }
 
 void I2c::updateMcuRam() {
@@ -103,6 +115,7 @@ void I2c::writeMcu(uint8_t value) {
         case 0x19: return writeMcuIrqMask(1, value);
         case 0x1A: return writeMcuIrqMask(2, value);
         case 0x1B: return writeMcuIrqMask(3, value);
+        case 0x20: return writeMcuPowerCnt(value);
         case 0x22: return writeMcuLcdPower(value);
         case 0x60: return writeMcuRamIdx(value);
         case 0x61: return writeMcuRamData(value);
@@ -156,6 +169,13 @@ void I2c::writeMcuIrqMask(int i, uint8_t value) {
     // Write part of the MCU interrupt mask
     mcuIrqMask = (mcuIrqMask & ~(0xFF << (i << 3))) | (value << (i << 3));
     mcuInterrupt(0);
+}
+
+void I2c::writeMcuPowerCnt(uint8_t value) {
+    // Trigger a system reboot if bit 2 is set
+    // TODO: handle bits other than 2
+    if (value & BIT(2))
+        core.schedule(REBOOT_SYSTEM, 0);
 }
 
 void I2c::writeMcuLcdPower(uint8_t value) {

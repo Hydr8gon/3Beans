@@ -26,6 +26,7 @@ class Core;
 class Timers {
 public:
     Timers(Core &core): core(core) {}
+    void reset();
 
     void resetCycles();
     void setMpScale(int scale);

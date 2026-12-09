@@ -37,6 +37,7 @@ class Csnd {
 public:
     Csnd(Core &core): core(core) {}
     ~Csnd();
+    void reset();
 
     uint32_t *getSamples(uint32_t freq, uint32_t count);
     void runSample();

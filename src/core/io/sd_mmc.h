@@ -28,6 +28,7 @@ class SdMmc {
 public:
     SdMmc(Core &core): core(core) {}
     ~SdMmc();
+    void reset();
 
     bool init(SdMmc &other);
     void readBlock();

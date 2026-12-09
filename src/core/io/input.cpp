@@ -19,6 +19,13 @@
 
 #include "../core.h"
 
+void Input::reset() {
+    // Reset relevant state for a system reboot
+    spiCount = spiTotal = spiIndex = spiPage = 0;
+    spiFifoCnt = spiFifoSelect = spiFifoBlklen = 0;
+    spiFifoIntMask = spiFifoIntStat = 0;
+}
+
 void Input::pressKey(int key) {
     // Clear key bits to indicate presses
     if (key < 12)

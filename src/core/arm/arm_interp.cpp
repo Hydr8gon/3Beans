@@ -17,6 +17,8 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
+
 #include "arm_interp.h"
 #include "../core.h"
 
@@ -29,10 +31,6 @@ ArmInterp::ArmInterp(Core &core, CpuId id): core(core), id(id) {
     // Initialize the registers for user mode
     for (int i = 0; i < 32; i++)
         registers[i] = &registersUsr[i & 0xF];
-
-    // Don't start extra ARM11 cores right away
-    if (id == ARM11C || id == ARM11D)
-        halt(BIT(0));
 }
 
 void ArmInterp::init() {
@@ -40,6 +38,25 @@ void ArmInterp::init() {
     setCpsr(0xD3); // Supervisor, interrupts off
     registersUsr[15] = (id == ARM9) ? 0xFFFF0000 : 0x10000;
     flushPipeline();
+
+    // Don't start extra ARM11 cores right away
+    if (id == ARM11C || id == ARM11D)
+        halt(BIT(0));
+}
+
+void ArmInterp::reset() {
+    // Reset relevant state for a system reboot
+    memset(registersUsr, 0, sizeof(registersUsr));
+    memset(registersFiq, 0, sizeof(registersFiq));
+    memset(registersSvc, 0, sizeof(registersSvc));
+    memset(registersAbt, 0, sizeof(registersAbt));
+    memset(registersIrq, 0, sizeof(registersIrq));
+    memset(registersUnd, 0, sizeof(registersUnd));
+    cpsr = spsrFiq = spsrSvc = spsrAbt = spsrIrq = spsrUnd = 0;
+    excValue = excAddress = 0;
+    exclusive = event = false;
+    unhalt(BIT(0) | BIT(1));
+    init();
 }
 
 void ArmInterp::resetCycles() {

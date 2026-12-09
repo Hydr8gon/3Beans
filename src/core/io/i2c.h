@@ -27,6 +27,7 @@ class I2c {
 public:
     I2c(Core &core);
     ~I2c();
+    void reset();
 
     void updateMcuRam();
     void mcuInterrupt(uint32_t mask);
@@ -63,6 +64,7 @@ private:
     uint8_t readMcuRamData();
 
     void writeMcuIrqMask(int i, uint8_t value);
+    void writeMcuPowerCnt(uint8_t value);
     void writeMcuLcdPower(uint8_t value);
     void writeMcuRamIdx(uint8_t value);
     void writeMcuRamData(uint8_t value);

@@ -41,6 +41,7 @@ Core::Core(std::string &cartPath, std::function<void()> *contextFunc): aes(*this
     // Define static tasks that can be scheduled
     tasks[RESET_CYCLES] = std::bind(&Core::resetCycles, this);
     tasks[END_FRAME] = std::bind(&Core::endFrame, this);
+    tasks[REBOOT_SYSTEM] = std::bind(&Core::rebootSystem, this);
     tasks[UPDATE_RUN_FUNC] = std::bind(&Core::updateRunFunc, this);
     tasks[ARM_STOP_CYCLES] = std::bind(&ArmInterp::stopCycles, this);
     tasks[ARM11A_INTERRUPT] = std::bind(&Interrupts::interrupt, &interrupts, ARM11A);
@@ -165,6 +166,50 @@ void Core::endFrame() {
     pdc.drawFrame();
     input.updateHome();
     schedule(END_FRAME, 268111856 / 60);
+}
+
+void Core::rebootSystem() {
+    // Reset individual components
+    aes.reset();
+    cartridge.reset();
+    cp15.reset();
+    csnd.reset();
+    gpu.reset();
+    i2c.reset();
+    input.reset();
+    interrupts.reset();
+    memory.reset();
+    ndma.reset();
+    pdc.reset();
+    pxi.reset();
+    rsa.reset();
+    timers.reset();
+    wifi.reset();
+
+    // Reset components in groups of two or more
+    for (int i = 0; i < MAX_DMAS; i++)
+        cdmas[i].reset();
+    for (int i = 0; i < MAX_CPUS; i++) {
+        arms[i].reset();
+        if (i != ARM9) vfp11s[i].reset();
+    }
+    for (int i = 0; i < 2; i++) {
+        sdMmcs[i].reset();
+        shas[i].reset();
+        y2rs[i].reset();
+    }
+
+    // Reset the DSP and other special state
+    initDsp();
+    updateRunFunc();
+    resetCycles();
+
+    // Empty and refill the scheduler with initial tasks
+    events = {};
+    schedule(RESET_CYCLES, 0x7FFFFFFFFFFFFFFF);
+    schedule(END_FRAME, 268111856 / 60);
+    schedule(CSND_SAMPLE, 2048);
+    schedule(REBOOT_SYSTEM, 0); // Will be popped
 }
 
 void Core::updateRunFunc() {

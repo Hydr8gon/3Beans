@@ -239,6 +239,7 @@ public:
 
     Gpu(Core &core, std::function<void()> *contextFunc);
     ~Gpu();
+    void reset();
 
     void syncRender(bool end = false);
     void endFill(int i);

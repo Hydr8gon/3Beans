@@ -17,6 +17,8 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
+
 #include "../core.h"
 #include "gpu_render_ogl.h"
 #include "gpu_render_soft.h"
@@ -41,6 +43,80 @@ Gpu::Gpu(Core &core, std::function<void()> *contextFunc): core(core), contextFun
 Gpu::~Gpu() {
     // Finish and clean up
     syncRender(true);
+}
+
+void Gpu::reset() {
+    // Reset relevant state for a system reboot
+    syncRender(false);
+    memset(fixedBase, 0, sizeof(fixedBase));
+    memset(shdInput, 0, sizeof(shdInput));
+    memset(attrFixedData, 0, sizeof(attrFixedData));
+    memset(vshCode, 0, sizeof(vshCode));
+    memset(vshDesc, 0, sizeof(vshDesc));
+    memset(vshFloats, 0, sizeof(vshFloats));
+    memset(vshFloatData, 0, sizeof(vshFloatData));
+    memset(gshCode, 0, sizeof(gshCode));
+    memset(gshDesc, 0, sizeof(gshDesc));
+    memset(gshFloats, 0, sizeof(gshFloats));
+    memset(gshFloatData, 0, sizeof(gshFloatData));
+    memset(gpuIrqCmp, 0, sizeof(gpuIrqCmp));
+    memset(gpuIrqReq, 0, sizeof(gpuIrqReq));
+    memset(gpuShdOutMap, 0, sizeof(gpuShdOutMap));
+    memset(gpuTexBorder, 0, sizeof(gpuTexBorder));
+    memset(gpuTexDim, 0, sizeof(gpuTexDim));
+    memset(gpuTexParam, 0, sizeof(gpuTexParam));
+    memset(gpuTexAddr1, 0, sizeof(gpuTexAddr1));
+    memset(gpuTexType, 0, sizeof(gpuTexType));
+    memset(gpuCombSrc, 0, sizeof(gpuCombSrc));
+    memset(gpuCombOper, 0, sizeof(gpuCombOper));
+    memset(gpuCombMode, 0, sizeof(gpuCombMode));
+    memset(gpuCombColor, 0, sizeof(gpuCombColor));
+    memset(gpuLightSpec0, 0, sizeof(gpuLightSpec0));
+    memset(gpuLightSpec1, 0, sizeof(gpuLightSpec1));
+    memset(gpuLightDiff, 0, sizeof(gpuLightDiff));
+    memset(gpuLightAmb, 0, sizeof(gpuLightAmb));
+    memset(gpuLightVecL, 0, sizeof(gpuLightVecL));
+    memset(gpuLightVecH, 0, sizeof(gpuLightVecH));
+    memset(gpuLightSpotL, 0, sizeof(gpuLightSpotL));
+    memset(gpuLightSpotH, 0, sizeof(gpuLightSpotH));
+    memset(gpuLightConfig, 0, sizeof(gpuLightConfig));
+    memset(gpuLightAtnBias, 0, sizeof(gpuLightAtnBias));
+    memset(gpuLightAtnScl, 0, sizeof(gpuLightAtnScl));
+    memset(gpuLightLutD0, 0, sizeof(gpuLightLutD0));
+    memset(gpuLightLutD1, 0, sizeof(gpuLightLutD1));
+    memset(gpuLightLutFr, 0, sizeof(gpuLightLutFr));
+    memset(gpuLightLutRb, 0, sizeof(gpuLightLutRb));
+    memset(gpuLightLutRg, 0, sizeof(gpuLightLutRg));
+    memset(gpuLightLutRr, 0, sizeof(gpuLightLutRr));
+    memset(gpuLightLutSp, 0, sizeof(gpuLightLutSp));
+    memset(gpuLightLutDa, 0, sizeof(gpuLightLutDa));
+    memset(gpuAttrOfs, 0, sizeof(gpuAttrOfs));
+    memset(gpuAttrCfg, 0, sizeof(gpuAttrCfg));
+    memset(gpuCmdSize, 0, sizeof(gpuCmdSize));
+    memset(gpuCmdAddr, 0, sizeof(gpuCmdAddr));
+    memset(gpuGshInts, 0, sizeof(gpuGshInts));
+    memset(gpuVshInts, 0, sizeof(gpuVshInts));
+    gpuFill[0] = gpuFill[1] = {}, gpuCopy = {};
+    cmdAddr = -1, cmdEnd = curCmd = 0;
+    attrFixedIdx = vshFloatIdx = gshFloatIdx = cfg11GpuCnt = 0;
+    gpuIrqMask = gpuIrqStat = gpuIrqAutostop = gpuFaceCulling = 0;
+    gpuViewScaleH = gpuViewStepH = gpuViewScaleV = gpuViewStepV = 0;
+    gpuShdOutTotal = gpuViewXY = gpuCombBufUpd = gpuCombBufCol = 0;
+    gpuBlendFunc = gpuBlendColor = gpuAlphaTest = gpuStencilTest = 0;
+    gpuStencilOp = gpuDepcolMask = gpuColbufWrite = gpuDepbufWrite = 0;
+    gpuDepbufFmt = gpuColbufFmt = gpuDepbufLoc = gpuColbufLoc = 0;
+    gpuBufferDim = gpuLightBaseAmb = gpuLightTotal = gpuLightConfig0 = 0;
+    gpuLightConfig1 = gpuLightLutIdx = gpuLightLutAbs = gpuLightLutSel = 0;
+    gpuLightLutScl = gpuLightIds = gpuAttrBase = gpuAttrFmt = 0;
+    gpuAttrIdxList = gpuAttrNumVerts = gpuGshConfig = gpuAttrFirstIdx = 0;
+    gpuVshNumAttr = gpuVshOutTotal = gpuPrimConfig = gpuPrimRestart = 0;
+    gpuGshBools = gpuGshInputCfg = gpuVshBools = 0;
+    gpuGshEntry = gpuGshAttrIds = gpuGshOutMask = gpuGshCodeIdx = gpuGshDescIdx = 0;
+    gpuVshEntry = gpuVshAttrIds = gpuVshOutMask = gpuVshCodeIdx = gpuVshDescIdx = 0;
+    shdMapDirty = fixedDirty = false;
+    vshFloat32 = gshFloat32 = false;
+    destroyRender();
+    createRender();
 }
 
 void Gpu::createRender() {

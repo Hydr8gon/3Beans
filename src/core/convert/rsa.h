@@ -27,6 +27,7 @@ class Core;
 class Rsa {
 public:
     Rsa(Core &core): core(core) {}
+    void reset();
 
     uint32_t readCnt() { return rsaCnt; }
     uint32_t readSlotcnt(int i) { return rsaSlotcnt[i]; }

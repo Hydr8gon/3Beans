@@ -17,6 +17,7 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
 #include "../core.h"
 
 const int8_t Csnd::indexTable[] = { -1, -1, -1, -1, 2, 4, 6, 8 };
@@ -37,6 +38,28 @@ Csnd::~Csnd() {
     delete[] mixBuffer;
     for (int i = 0; i < 2; i++)
         delete[] csndBuffer[i];
+}
+
+void Csnd::reset() {
+    // Reset relevant state for a system reboot
+    memset(adpcmIndices, 0, sizeof(adpcmIndices));
+    memset(adpcmSamples, 0, sizeof(adpcmSamples));
+    memset(dutyCycles, 0, sizeof(dutyCycles));
+    memset(noiseValues, 0, sizeof(noiseValues));
+    memset(chanCurrent, 0, sizeof(chanCurrent));
+    memset(chanTimers, 0, sizeof(chanTimers));
+    memset(csndChanCnt, 0, sizeof(csndChanCnt));
+    memset(csndChanRate, 0, sizeof(csndChanRate));
+    memset(csndChanRvol, 0, sizeof(csndChanRvol));
+    memset(csndChanLvol, 0, sizeof(csndChanLvol));
+    memset(csndChanStart, 0, sizeof(csndChanStart));
+    memset(csndChanSize, 0, sizeof(csndChanSize));
+    memset(csndChanLoop, 0, sizeof(csndChanLoop));
+    memset(csndAdpcmStart, 0, sizeof(csndAdpcmStart));
+    memset(csndAdpcmLoop, 0, sizeof(csndAdpcmLoop));
+    adpcmToggle = enabled = 0;
+    csndMainVol = codecSndexcnt = 0;
+    csndMainCnt = 0x1;
 }
 
 uint32_t *Csnd::getSamples(uint32_t freq, uint32_t count) {

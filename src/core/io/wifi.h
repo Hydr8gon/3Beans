@@ -28,6 +28,7 @@ class Core;
 class Wifi {
 public:
     Wifi(Core &core): core(core) {}
+    void reset();
 
     void readBlock();
     void writeBlock();

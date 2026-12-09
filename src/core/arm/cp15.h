@@ -40,8 +40,9 @@ public:
     uint32_t exceptAddrs[MAX_CPUS] = {};
 
     Cp15(Core &core): core(core) {}
-    uint8_t *getReadPtr(CpuId id, uint32_t address);
+    void reset();
 
+    uint8_t *getReadPtr(CpuId id, uint32_t address);
     void mmuInvalidate(CpuId id);
     void updateMap9(uint32_t start, uint32_t end);
 
@@ -67,7 +68,7 @@ private:
     uint32_t dtcmAddr = 0, dtcmSize = 0;
     uint32_t itcmSize = 0;
 
-    uint32_t ctrlRegs[MAX_CPUS] = { 0x54078, 0x54078, 0x78 };
+    uint32_t ctrlRegs[MAX_CPUS] = { 0x54078, 0x54078, 0x54078, 0x54078, 0x78 };
     uint32_t tlbBase0Regs[MAX_CPUS - 1] = {};
     uint32_t tlbBase1Regs[MAX_CPUS - 1] = {};
     uint32_t tlbCtrlRegs[MAX_CPUS - 1] = {};

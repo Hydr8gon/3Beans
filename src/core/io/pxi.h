@@ -27,6 +27,7 @@ class Core;
 class Pxi {
 public:
     Pxi(Core &core): core(core) {}
+    void reset();
 
     uint32_t readSync(bool arm9) { return pxiSync[arm9]; }
     uint16_t readCnt(bool arm9) { return pxiCnt[arm9]; }

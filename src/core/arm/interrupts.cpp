@@ -17,9 +17,27 @@
     along with 3Beans. If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <cstring>
 #include "../core.h"
 
 #define IRQ_NONE 0x3FF
+
+void Interrupts::reset() {
+    // Reset relevant state for a system reboot
+    memset(cfg11MpBootcnt, 0, sizeof(cfg11MpBootcnt));
+    memset(scheduled, 0, sizeof(scheduled));
+    memset(sources, 0, sizeof(sources));
+    memset(mpIle, 0, sizeof(mpIle));
+    memset(mpIp, 0, sizeof(mpIp));
+    memset(mpIa, 0, sizeof(mpIa));
+    memset(mpPriorityL, 0, sizeof(mpPriorityL));
+    memset(mpPriorityG, 0, sizeof(mpPriorityG));
+    memset(mpTarget, 0, sizeof(mpTarget));
+    mpPrioMask[ARM11A] = mpPrioMask[ARM11B] = mpPrioMask[ARM11C] = mpPrioMask[ARM11D] = 0xF0;
+    mpIe[0] = 0xFFFF, mpIe[1] = mpIe[2] = mpIe[3] = 0;
+    mpIge = irqIe = irqIf = 0;
+    cfg11MpClkcnt = 0;
+}
 
 void Interrupts::sendInterrupt(CpuId id, int type) {
     // Send an interrupt to the ARM9
@@ -66,8 +84,11 @@ void Interrupts::interrupt(CpuId id) {
 }
 
 void Interrupts::halt(CpuId id, uint8_t type) {
-    // Halt a CPU and check if all ARM11 cores have been halted
+    // Halt a CPU and make sure it should stay halted
     core.arms[id].halt(BIT(type));
+    checkInterrupt(id);
+
+    // Check if all ARM11 cores have been halted
     if (id != ARM9 && core.arms[ARM11A].halted && core.arms[ARM11B].halted &&
             core.arms[ARM11C].halted && core.arms[ARM11D].halted) {
         // Check if the current clock/FCRAM mode changed
@@ -190,6 +211,7 @@ void Interrupts::writeMpIle(CpuId id, uint32_t mask, uint32_t value) {
     // Write to a core's local interrupt enable bit
     mask &= 0x1;
     mpIle[id] = (mpIle[id] & ~mask) | (value & mask);
+    checkInterrupt(ARM11);
 }
 
 void Interrupts::writeMpPrioMask(CpuId id, uint32_t mask, uint32_t value) {
@@ -209,6 +231,7 @@ void Interrupts::writeMpIge(uint32_t mask, uint32_t value) {
     // Write to the global interrupt enable bit
     mask &= 0x1;
     mpIge = (mpIge & ~mask) | (value & mask);
+    checkInterrupt(ARM11);
 }
 
 void Interrupts::writeMpIeSet(int i, uint32_t mask, uint32_t value) {
@@ -255,8 +278,9 @@ void Interrupts::writeMpPriorityG(int i, uint8_t value) {
 
 void Interrupts::writeMpTarget(int i, uint8_t value) {
     // Write to one of the MP_TARGET registers if it's writable
-    if (i >= 0x20)
-        mpTarget[i] = (value & 0xF);
+    if (i < 0x20) return;
+    mpTarget[i] = (value & 0xF);
+    checkInterrupt(ARM11);
 }
 
 void Interrupts::writeMpSoftIrq(CpuId id, uint32_t mask, uint32_t value) {

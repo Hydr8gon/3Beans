@@ -18,7 +18,17 @@
 */
 
 #include <cmath>
+#include <cstring>
+
 #include "../core.h"
+
+void Vfp11Interp::reset() {
+    // Reset relevant state for a system reboot
+    memset(regs.u32, 0, sizeof(regs.u32));
+    fpscr = fpexc = 0;
+    vecLength = 1;
+    vecStride = false;
+}
 
 void Vfp11Interp::readSingleS(uint8_t cpopc, uint32_t *rd, uint8_t cn, uint8_t cm, uint8_t cp) {
     // Execute a VFP10 single read instruction

@@ -27,6 +27,7 @@ class Core;
 class Vfp11Interp {
 public:
     Vfp11Interp(Core &core, CpuId id): core(core), id(id) {}
+    void reset();
 
     void readSingleS(uint8_t cpopc, uint32_t *rd, uint8_t cn, uint8_t cm, uint8_t cp);
     void readSingleD(uint8_t cpopc, uint32_t *rd, uint8_t cn, uint8_t cm, uint8_t cp);

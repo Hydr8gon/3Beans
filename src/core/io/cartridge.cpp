@@ -99,6 +99,21 @@ Cartridge::~Cartridge() {
     if (saveData) delete[] saveData;
 }
 
+void Cartridge::reset() {
+    // Reset relevant state for a system reboot
+    memset(ntrCmd, 0, sizeof(ntrCmd));
+    memset(ctrCmd, 0, sizeof(ctrCmd));
+    ctrFifo = {};
+    ntrReply = ctrReply = REPLY_NONE;
+    ntrCount = ctrReadCount = ctrWriteCount = spiCount = spiTotal = 0;
+    ctrAddress = spiAddress = spiCommand = spiStatus = 0;
+    ntrMcnt = ntrRomcnt = ctrCnt = ctrBlkcnt = ctrSeccnt = 0;
+    spiFifoCnt = spiFifoSelect = spiFifoBlklen = 0;
+    spiFifoIntMask = spiFifoIntStat = 0;
+    cfg9CardPower &= 0x1;
+    ctrMode = false;
+}
+
 uint32_t Cartridge::readCart(uint32_t address) {
     // Handle overflow and CARD2 save reads
     if (address >= cartSize) return 0xFFFFFFFF;

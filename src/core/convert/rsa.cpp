@@ -20,6 +20,15 @@
 #include <cstring>
 #include "../core.h"
 
+void Rsa::reset() {
+    // Reset relevant state for a system reboot
+    memset(rsaSlotcnt, 0, sizeof(rsaSlotcnt));
+    memset(rsaMods, 0, sizeof(rsaMods));
+    memset(rsaData, 0, sizeof(rsaData));
+    for (int i = 0; i < 4; i++) expFifos[i] = {};
+    rsaCnt = 0;
+}
+
 void Rsa::calculate() {
     // Get the exponent and set initial large numbers for RSA calculation
     std::deque<uint32_t> &exp = expFifos[(rsaCnt >> 4) & 0x3];

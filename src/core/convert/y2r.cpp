@@ -19,6 +19,16 @@
 
 #include "../core.h"
 
+void Y2r::reset() {
+    // Reset relevant state for a system reboot
+    for (int i = 0; i < 3; i++) inputs[i] = {};
+    output = {};
+    y2rCnt = y2rWidth = y2rHeight = y2rAlpha = 0;
+    y2rMultiplyY = y2rMultiplyVr = y2rMultiplyVg = y2rMultiplyUg = y2rMultiplyUb = 0;
+    y2rOffsetR = y2rOffsetG = y2rOffsetB = 0;
+    scheduled = false;
+}
+
 void Y2r::outputPixel(uint32_t ofs, uint8_t y, uint8_t u, uint8_t v) {
     // Swizzle the pixel buffer offset if enabled
     if (y2rCnt & BIT(12)) {

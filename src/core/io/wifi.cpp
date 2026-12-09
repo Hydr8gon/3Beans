@@ -56,6 +56,27 @@ const uint8_t Wifi::func0Cis1[] = {
     0x01, 0x00 // 0x40-0x41
 };
 
+void Wifi::reset() {
+    // Reset relevant state for a system reboot
+    // TODO: don't fully reset WiFi (once nwm is fixed)
+    memset(xtensaRam, 0, sizeof(xtensaRam));
+    memset(wifiResponse, 0, sizeof(wifiResponse));
+    for (int i = 0; i < 8; i++) mboxes[i] = {};
+    dataFifo16 = {}, dataFifo32 = {};
+    cardStatus = blockLen = 0;
+    curAddress = curBlock = curFunc = 0;
+    bootStage = rxLookValid = 0;
+    f0IntStat = f0IntMask = f1IntStat = f1IntMask = 0;
+    winData = winWriteAddr = winReadAddr = 0;
+    wifiCmd = wifiCmdParam = wifiIrqMask = 0;
+    wifiData16Blklen = wifiErrDetail = wifiData16Fifo = 0;
+    wifiCardIrqStat = wifiCardIrqMask = 0;
+    wifiData32Irq = wifiData32Blklen = wifiData32Fifo = 0;
+    wifiIrqStatus = 0x20;
+    wifiDataCtl = 0x1010;
+    curInc = false;
+}
+
 void Wifi::extInterrupt(int bit) {
     // Set an external interrupt request bit
     wifiIrqStatus |= BIT(bit);
