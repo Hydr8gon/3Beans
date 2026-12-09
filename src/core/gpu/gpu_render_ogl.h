@@ -116,7 +116,7 @@ public:
     void setColbufFmt(ColbufFmt format);
     void setColbufMask(uint8_t mask);
     void setDepbufAddr(uint32_t address);
-    void setDepbufFmt(DepbufFmt format) {}
+    void setDepbufFmt(DepbufFmt format);
     void setDepbufMask(uint8_t mask);
     void setDepthFunc(TestFunc func);
 
@@ -223,6 +223,7 @@ private:
     uint32_t colbufAddr = 0;
     ColbufFmt colbufFmt = COL_UNK;
     uint32_t depbufAddr = 0;
+    DepbufFmt depbufFmt = DEP_UNK;
     GLboolean depbufMask = GL_FALSE;
     GLenum stencilFunc = GL_NEVER;
     GLint stencilValue = 0;

@@ -298,8 +298,6 @@ GpuRenderOgl::GpuRenderOgl(Core &core): core(core) {
 
     // Set some state that only has to be done once
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-    glClearDepth(1.0f);
-    glClearStencil(0);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glFrontFace(GL_CW);
@@ -672,8 +670,15 @@ void GpuRenderOgl::updateBuffers() {
         readDirty &= ~BIT(0);
     }
 
-    // Resize and clear the depth/stencil buffer if dirty, restoring state after
+    // Handle depth/stencil buffer updates if dirty
     if (readDirty & BIT(1)) {
+        // Use the first value in the buffers to clear everything
+        // TODO: load/store entire depth buffers?
+        glClearDepth(depbufFmt == DEP_16 ? float(core.memory.read<uint16_t>(ARM11, depbufAddr)) / 0xFFFF :
+            float(core.memory.read<uint32_t>(ARM11, depbufAddr) & 0xFFFFFF) / 0xFFFFFF);
+        glClearStencil(depbufFmt == DEP_24S8 ? core.memory.read<uint8_t>(ARM11, depbufAddr + 0x3) : 0);
+
+        // Resize and clear the buffers, restoring state after
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, bufWidth, bufHeight);
         glDepthMask(GL_TRUE);
         glStencilMask(0xFF);
@@ -1478,6 +1483,13 @@ void GpuRenderOgl::setDepbufAddr(uint32_t address) {
     // Set a new depth buffer address and mark it as dirty
     flushBuffers();
     depbufAddr = address;
+    readDirty |= BIT(1);
+}
+
+void GpuRenderOgl::setDepbufFmt(DepbufFmt format) {
+    // Set a new depth buffer format and mark it as dirty
+    flushBuffers();
+    depbufFmt = format;
     readDirty |= BIT(1);
 }
 
