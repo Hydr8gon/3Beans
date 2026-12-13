@@ -40,6 +40,7 @@ enum FrameEvent {
     GPU_SETTINGS,
     PATH_SETTINGS,
     INPUT_BINDINGS,
+    UPDATE_DISPLAY,
     UPDATE_JOYSTICK
 };
 
@@ -58,6 +59,7 @@ EVT_MENU(DSP_HLE, b3Frame::dspBackend<1>)
 EVT_MENU(GPU_SETTINGS, b3Frame::gpuSettings)
 EVT_MENU(PATH_SETTINGS, b3Frame::pathSettings)
 EVT_MENU(INPUT_BINDINGS, b3Frame::inputBindings)
+EVT_TIMER(UPDATE_DISPLAY, b3Frame::updateDisplay)
 EVT_TIMER(UPDATE_JOYSTICK, b3Frame::updateJoystick)
 EVT_CLOSE(b3Frame::close)
 wxEND_EVENT_TABLE()
@@ -131,34 +133,26 @@ b3Frame::b3Frame(): wxFrame(nullptr, wxID_ANY, "3Beans") {
     settingsMenu->Check(CART_AUTO_BOOT, Settings::cartAutoBoot);
     dspMenu->Check(DSP_INTERP + std::min(Settings::dspBackend, 1), true);
 
+    // Start the display update timer and the audio output stream
+    dispTimer = new wxTimer(this, UPDATE_DISPLAY);
+    dispTimer->Start(6);
+    Pa_OpenDefaultStream(&stream, 0, 2, paInt16, 48000, b3App::audBufSize, audioCallback, this);
+    Pa_StartStream(stream);
+
     // Prepare a joystick if one is connected
     joystick = new wxJoystick();
     if (joystick->IsOk()) {
         // Initialize data and start the joystick update timer
         axisBases.reserve(joystick->GetNumberAxes());
-        timer = new wxTimer(this, UPDATE_JOYSTICK);
-        timer->Start(10);
+        joyTimer = new wxTimer(this, UPDATE_JOYSTICK);
+        joyTimer->Start(10);
     }
     else {
         // Don't use a joystick if one isn't connected
         delete joystick;
         joystick = nullptr;
-        timer = nullptr;
+        joyTimer = nullptr;
     }
-}
-
-void b3Frame::Refresh() {
-    // Override the refresh function and enforce minimum frame size
-    wxFrame::Refresh();
-    SetMinClientSize(MIN_SIZE);
-
-    // Display current FPS in the title bar if running
-    wxString label = "3Beans";
-    mutex.lock();
-    if (running.load())
-        label += wxString::Format(" - %d FPS", core->fps);
-    mutex.unlock();
-    SetLabel(label);
 }
 
 void b3Frame::runCore() {
@@ -255,6 +249,22 @@ uint32_t *b3Frame::getFrame() {
     }
     frameCount = 0;
     return frame;
+}
+
+int b3Frame::audioCallback(const void *in, void *out, unsigned long count,
+        const PaStreamCallbackTimeInfo *info, PaStreamCallbackFlags flags, void *data) {
+    // Get samples from the core if available
+    b3Frame *frame = (b3Frame*)data;
+    frame->mutex.lock();
+    uint32_t *samples = frame->core ? frame->core->csnd.getSamples(48000, count) : nullptr;
+    frame->mutex.unlock();
+
+    // Copy samples to the output buffer or fill it with silence
+    if (samples)
+        memcpy(out, samples, count * sizeof(uint32_t));
+    else
+        memset(out, 0, count * sizeof(uint32_t));
+    return paContinue;
 }
 
 void b3Frame::pressKey(int key) {
@@ -400,10 +410,24 @@ void b3Frame::pathSettings(wxCommandEvent &event) {
 
 void b3Frame::inputBindings(wxCommandEvent &event) {
     // Pause joystick updates and show the input bindings dialog
-    if (timer) timer->Stop();
+    if (joyTimer) joyTimer->Stop();
     InputDialog inputDialog(joystick);
     inputDialog.ShowModal();
-    if (timer) timer->Start(10);
+    if (joyTimer) joyTimer->Start(10);
+}
+
+void b3Frame::updateDisplay(wxTimerEvent &event) {
+    // Refresh the frame and enforce minimum frame size
+    Refresh();
+    SetMinClientSize(MIN_SIZE);
+
+    // Display current FPS in the title bar if running
+    wxString label = "3Beans";
+    mutex.lock();
+    if (running.load())
+        label += wxString::Format(" - %d FPS", core->fps);
+    mutex.unlock();
+    SetLabel(label);
 }
 
 void b3Frame::updateJoystick(wxTimerEvent &event) {
@@ -508,11 +532,18 @@ void b3Frame::updateJoystick(wxTimerEvent &event) {
 void b3Frame::close(wxCloseEvent &event) {
     // Clean up the joystick if used
     if (joystick) {
-        timer->Stop();
+        joyTimer->Stop();
+        delete joyTimer;
         delete joystick;
     }
 
-    // Stop the core
+    // Stop the audio output stream and the display update timer
+    Pa_StopStream(stream);
+    Pa_CloseStream(stream);
+    dispTimer->Stop();
+    delete dispTimer;
+
+    // Shut down the core and the rest of the app
     stopCore(true);
     event.Skip(true);
 }

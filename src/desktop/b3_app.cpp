@@ -21,14 +21,6 @@
 #include <wx/stdpaths.h>
 #include "b3_app.h"
 
-enum AppEvent {
-    UPDATE = 1
-};
-
-wxBEGIN_EVENT_TABLE(b3App, wxApp)
-EVT_TIMER(UPDATE, b3App::update)
-wxEND_EVENT_TABLE()
-
 int b3App::audBufSize = 1024;
 int b3App::keyBinds[] = {
     'L', 'K', 'G', 'H', WXK_RIGHT, WXK_LEFT, WXK_UP, WXK_DOWN, // A, B, Select, Start, D-pad
@@ -80,46 +72,15 @@ bool b3App::OnInit() {
         Settings::load(settingsDir);
     }
 
-    // Create the program's frame
+    // Initialize audio and the frame
+    Pa_Initialize();
     SetAppName("3Beans");
     frame = new b3Frame();
-
-    // Set up the update timer
-    timer = new wxTimer(this, UPDATE);
-    timer->Start(6);
-
-    // Initialize the audio output stream
-    Pa_Initialize();
-    Pa_OpenDefaultStream(&stream, 0, 2, paInt16, 48000, audBufSize, audioCallback, frame);
-    Pa_StartStream(stream);
     return true;
 }
 
 int b3App::OnExit() {
-    // Clean up the audio output stream
-    Pa_StopStream(stream);
-    Pa_CloseStream(stream);
+    // Clean up audio before exiting
     Pa_Terminate();
     return wxApp::OnExit();
-}
-
-void b3App::update(wxTimerEvent &event) {
-    // Continuously refresh the frame
-    frame->Refresh();
-}
-
-int b3App::audioCallback(const void *in, void *out, unsigned long count,
-        const PaStreamCallbackTimeInfo *info, PaStreamCallbackFlags flags, void *data) {
-    // Get samples from the core if available
-    b3Frame *frame = (b3Frame*)data;
-    frame->mutex.lock();
-    uint32_t *samples = frame->core ? frame->core->csnd.getSamples(48000, count) : nullptr;
-    frame->mutex.unlock();
-
-    // Copy samples to the output buffer or fill it with silence
-    if (samples)
-        memcpy(out, samples, count * sizeof(uint32_t));
-    else
-        memset(out, 0, count * sizeof(uint32_t));
-    return paContinue;
 }

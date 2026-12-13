@@ -21,6 +21,8 @@
 
 #include <mutex>
 #include <thread>
+
+#include <portaudio.h>
 #include <wx/wx.h>
 #include <wx/joystick.h>
 
@@ -35,9 +37,8 @@ public:
     std::mutex mutex;
 
     b3Frame();
-    void Refresh();
-
     uint32_t *getFrame();
+
     void pressKey(int key);
     void releaseKey(int key);
     void pressScreen(int x, int y);
@@ -45,9 +46,10 @@ public:
 
 private:
     wxMenu *fileMenu, *systemMenu;
+    wxTimer *dispTimer, *joyTimer;
     wxWindow *canvas;
     wxJoystick *joystick;
-    wxTimer *timer;
+    PaStream *stream;
 
     std::thread *thread;
     std::string cartPath;
@@ -63,6 +65,9 @@ private:
     void runCore();
     void startCore(bool full);
     void stopCore(bool full);
+
+    static int audioCallback(const void *in, void *out, unsigned long count,
+        const PaStreamCallbackTimeInfo *info, PaStreamCallbackFlags flags, void *data);
     void updateKeyStick();
 
     void insertCart(wxCommandEvent &event);
@@ -78,6 +83,7 @@ private:
     void gpuSettings(wxCommandEvent &event);
     void pathSettings(wxCommandEvent &event);
     void inputBindings(wxCommandEvent &event);
+    void updateDisplay(wxTimerEvent &event);
     void updateJoystick(wxTimerEvent &event);
     void close(wxCloseEvent &event);
     wxDECLARE_EVENT_TABLE();
