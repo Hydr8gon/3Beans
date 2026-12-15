@@ -33,7 +33,7 @@ you're just a user!
 
 ### Building
 **Windows:** Install [MSYS2](https://www.msys2.org) and run the command
-`pacman -Syu mingw-w64-ucrt-x86_64-{gcc,pkg-config,wxwidgets3.3-msw,portaudio,libepoxy,jbigkit} make` to get
+`pacman -Syu mingw-w64-ucrt-x86_64-{gcc,pkg-config,wxwidgets3.4-msw,portaudio,libepoxy,jbigkit} make` to get
 dependencies. Navigate to the project root directory and run `make -j$(nproc)` to start building.
 
 **macOS/Linux:** On the target system, install [wxWidgets](https://www.wxwidgets.org) (v3.3.2 or higher),

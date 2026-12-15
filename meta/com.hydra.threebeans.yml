@@ -20,7 +20,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/wxWidgets/wxWidgets.git
-        tag: v3.3.2
+        tag: v3.4.0
     modules:
       - name: glu
         config-opts:

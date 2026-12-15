@@ -147,10 +147,8 @@ void Cartridge::ntrWordReady() {
 }
 
 void Cartridge::ctrWordReady() {
-    // Clear the busy bit if finished, or schedule the next word if not full and running
-    if ((ctrReadCount -= 4) == 0)
-        ctrCnt &= ~BIT(31);
-    else if (ctrFifo.size() < 7 && (ctrCnt & BIT(31)))
+    // Schedule the next word if not full and still running
+    if ((ctrReadCount -= 4) > 0 && ctrFifo.size() < 7 && (ctrCnt & BIT(31)))
         core.schedule(CTR_WORD_READY, ctrClocks[(ctrCnt >> 24) & 0x7]);
 
     // Set the ready bit and trigger DRQs every 8 words
@@ -310,11 +308,15 @@ uint32_t Cartridge::readNtrData() {
 }
 
 uint32_t Cartridge::readCtrFifo() {
-    // Schedule the next word if full but running, or trigger an end interrupt if done
-    if (ctrFifo.size() == 8 && ctrReadCount > 0 && (ctrCnt & BIT(31)))
+    // Schedule the next word if full but running, or end with an interrupt if done
+    if (ctrFifo.size() == 8 && ctrReadCount > 0 && (ctrCnt & BIT(31))) {
         core.schedule(CTR_WORD_READY, ctrClocks[(ctrCnt >> 24) & 0x7]);
-    else if (ctrFifo.size() == 1 && ctrReadCount == 0 && (ctrCnt & BIT(30)))
-        core.interrupts.sendInterrupt(ARM9, 23);
+    }
+    else if (ctrFifo.size() == 1 && ctrReadCount == 0) {
+        ctrCnt &= ~BIT(31); // Not busy
+        if (ctrCnt & BIT(30))
+            core.interrupts.sendInterrupt(ARM9, 23);
+    }
 
     // Pop a word from the CTRCARD FIFO and clear the ready bit if empty
     if (ctrFifo.empty()) return 0xFFFFFFFF;
@@ -459,6 +461,7 @@ void Cartridge::writeCtrCnt(uint32_t mask, uint32_t value) {
             ctrReply = REPLY_ROM;
             ctrAddress = cmdH;
             LOG_INFO("Starting CTRCARD read from address 0x%X with size 0x%X\n", ctrAddress, ctrReadCount);
+            ctrCnt &= ~BIT(27); // Not ready
             break;
 
         case 0xC3: // Cart write
