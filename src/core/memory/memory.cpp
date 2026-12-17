@@ -124,11 +124,10 @@ void Memory::updateMap(bool arm9, uint32_t start, uint32_t end) {
             map.read = &fcram[address & 0x7FFFFFF]; // 128MB FCRAM
         else if (extend && address >= 0x28000000 && address < 0x30000000)
             map.read = &fcramExt[address & 0x7FFFFFF]; // 128MB extended FCRAM
-        else if (!arm9 && (address < 0x20000 || address >= 0xFFFF0000) && (!(cfg9Sysprot11 & BIT(0))
-                || !(address & 0x8000)) && (!cfg11BrOverlayCnt || (address & 0xF000)))
-            map.read = &boot11[address & 0xFFFF]; // 64KB ARM11 boot ROM
-        else if (arm9 && address >= 0xFFFF0000 && (!(cfg9Sysprot9 & BIT(0)) || !(address & 0x8000)))
-            map.read = &boot9[address & 0xFFFF]; // 64KB ARM9 boot ROM
+        else if (!arm9 && (address < 0x20000 || address >= 0xFFFF0000) && (!cfg11BrOverlayCnt || (address & 0xF000)))
+            map.read = &(((cfg9Sysprot11 & BIT(0)) && (address & 0x8000)) ? empty : boot11)[address & 0xFFFF]; // 64KB ARM11 boot ROM
+        else if (arm9 && address >= 0xFFFF0000)
+            map.read = &(((cfg9Sysprot9 & BIT(0)) && (address & 0x8000)) ? empty : boot9)[address & 0xFFFF]; // 64KB ARM9 boot ROM
 
         // Set a pointer to writable memory if it exists at the current address
         if (arm9 && address >= 0x8000000 && address < (cfg9Extmemcnt9 ? 0x8180000 : 0x8100000))
@@ -146,8 +145,8 @@ void Memory::updateMap(bool arm9, uint32_t start, uint32_t end) {
 
         // Use a hack to work around boot9strap 1.4's uninitialized stack
         // TODO: fix this properly (it works on hardware)
-        else if (!arm9 && address >= 0xFFFFE000)
-            map.write = &boot11[address & 0xFFFF];
+        else if (!arm9 && address >= 0xFFFFF000)
+            map.write = &empty[address & 0xFFFF];
     }
 
     // Update the virtual memory maps as well

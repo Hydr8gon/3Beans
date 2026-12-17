@@ -82,6 +82,7 @@ private:
     uint8_t fcram[0x8000000] = {}; // 128MB FCRAM
     uint8_t boot11[0x10000] = {}; // 64KB ARM11 boot ROM
     uint8_t boot9[0x10000] = {}; // 64KB ARM9 boot ROM
+    uint8_t empty[0x10000] = {}; // 64KB protected boot ROM
     uint8_t *fcramExt = nullptr; // 128MB extended FCRAM
     uint8_t *vramExt = nullptr; // 4MB extended VRAM
 
