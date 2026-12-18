@@ -163,6 +163,10 @@ void GpuShaderGlsl::processVtx(uint32_t idx) {
         vtxCode = func + "}\n" + vtxCode;
     }
 
+    // Emit forward declarations for the additional functions
+    for (int i = 0; i < shaderFuncs.size(); i++)
+        vtxCode = "void " + shaderFuncs[i].name + "();\n" + vtxCode;
+
     // Prepend the vertex shader base code and reset functions
     vtxCode = vtxBase + vtxCode;
     shaderFuncs = {};

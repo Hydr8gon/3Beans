@@ -118,7 +118,9 @@ const char *GpuRenderOgl::fragBase = R"(
     uniform sampler1D lutRr;
     uniform sampler1DArray lutSp;
     uniform sampler1DArray lutDa;
-    uniform sampler2D texUnits[3];
+    uniform sampler2D texUnit0;
+    uniform sampler2D texUnit1;
+    uniform sampler2D texUnit2;
 
     vec4 prevColor = vec4(0.0);
     vec4 prevBuffer = combBufColor;
@@ -193,9 +195,9 @@ const char *GpuRenderOgl::fragBodyUber = R"(
             case 0: color = vtxColor; break;
             case 1: if (!fragDone) updateFrag(); color = fragColors[0]; break;
             case 2: if (!fragDone) updateFrag(); color = fragColors[1]; break;
-            case 3: color = texture(texUnits[0], vec2(vtxCoordsS[0], vtxCoordsT[0])); break;
-            case 4: color = texture(texUnits[1], vec2(vtxCoordsS[1], vtxCoordsT[1])); break;
-            case 5: color = texture(texUnits[2], vec2(vtxCoordsS[2], vtxCoordsT[2])); break;
+            case 3: color = texture(texUnit0, vec2(vtxCoordsS[0], vtxCoordsT[0])); break;
+            case 4: color = texture(texUnit1, vec2(vtxCoordsS[1], vtxCoordsT[1])); break;
+            case 5: color = texture(texUnit2, vec2(vtxCoordsS[2], vtxCoordsT[2])); break;
             case 6: color = vec4(1.0); break;
             case 7: color = prevBuffer; break;
             case 8: color = combColors[i / 2]; break;
@@ -470,8 +472,9 @@ void GpuRenderOgl::setShader(GLint shader, bool frag) {
     glUniform1i(glGetUniformLocation(program, "lutRr"), TEX_LUTRR);
     glUniform1i(glGetUniformLocation(program, "lutSp"), TEX_LUTSP);
     glUniform1i(glGetUniformLocation(program, "lutDa"), TEX_LUTDA);
-    GLint loc = glGetUniformLocation(program, "texUnits");
-    for (int i = 0; i < 3; i++) glUniform1i(loc + i, TEX_UNIT0 + i);
+    glUniform1i(glGetUniformLocation(program, "texUnit0"), TEX_UNIT0);
+    glUniform1i(glGetUniformLocation(program, "texUnit1"), TEX_UNIT1);
+    glUniform1i(glGetUniformLocation(program, "texUnit2"), TEX_UNIT2);
 
     // Update vertex JIT uniforms as well if necessary
     if (core.gpu.shaderType == 1)
@@ -754,6 +757,7 @@ void GpuRenderOgl::updateTextures() {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_RED);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_ZERO);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_ONE);
+            break;
         case TEX_LA8: case TEX_LA4:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_GREEN);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_GREEN);
@@ -946,9 +950,9 @@ std::string GpuRenderOgl::getSrc(int i, int j) {
         case COMB_PRIM: color = "vtxColor"; break;
         case COMB_FRAG0: useLights = true; color = "fragColors[0]"; break;
         case COMB_FRAG1: useLights = true; color = "fragColors[1]"; break;
-        case COMB_TEX0: color = "texture(texUnits[0], vec2(vtxCoordsS[0], vtxCoordsT[0]))"; break;
-        case COMB_TEX1: color = "texture(texUnits[1], vec2(vtxCoordsS[1], vtxCoordsT[1]))"; break;
-        case COMB_TEX2: color = "texture(texUnits[2], vec2(vtxCoordsS[2], vtxCoordsT[2]))"; break;
+        case COMB_TEX0: color = "texture(texUnit0, vec2(vtxCoordsS[0], vtxCoordsT[0]))"; break;
+        case COMB_TEX1: color = "texture(texUnit1, vec2(vtxCoordsS[1], vtxCoordsT[1]))"; break;
+        case COMB_TEX2: color = "texture(texUnit2, vec2(vtxCoordsS[2], vtxCoordsT[2]))"; break;
         case COMB_TEX3: color = "vec4(1.0)"; break; // Stub
         case COMB_PRVBUF: color = "prevBuffer"; break;
         case COMB_CONST: color = "combColors[" + std::to_string(i / 2) + "]"; break;
