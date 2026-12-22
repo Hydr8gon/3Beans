@@ -97,7 +97,7 @@ public:
     void setLightVector(int i, float x, float y, float z);
     void setLightSpot(int i, float x, float y, float z);
     void setLightAtten(int i, float bias, float scale);
-    void setLightType(int i, bool direction);
+    void setLightConfig(int i, bool direction, bool twoSided);
     void setLightBaseAmb(float r, float g, float b);
     void setLightLutVal(LutId id, int i, float entry, float diff);
     void setLightLutMask(uint32_t mask);
@@ -147,7 +147,7 @@ private:
     GLint lightVectorLoc;
     GLint lightSpotLoc;
     GLint lightAttenLoc;
-    GLint lightTypesLoc;
+    GLint lightConfigsLoc;
     GLint lightBaseAmbLoc;
     GLint lutMaskLoc;
     GLint lutAbsFlagsLoc;
@@ -198,7 +198,7 @@ private:
     GLfloat lightVector[8][3] = {};
     GLfloat lightSpot[8][3] = {};
     GLfloat lightAtten[8][2] = {};
-    GLint lightTypes[8] = {};
+    GLint lightConfigs[8][2] = {};
     GLfloat lightBaseAmb[3] = {};
     GLfloat lutD0[0x100] = {};
     GLfloat lutD1[0x100] = {};

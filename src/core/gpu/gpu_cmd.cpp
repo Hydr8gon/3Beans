@@ -251,9 +251,10 @@ void Gpu::updateShdMaps() {
 void Gpu::updateLightMap() {
     // Build an ordered map of enabled lights
     int8_t map[9];
-    for (uint32_t i = 0; i <= gpuLightTotal; i++)
-        map[i] = (gpuLightIds >> (i * 4)) & 0x7;
-    map[gpuLightTotal + 1] = -1; // End
+    int i = 0;
+    while (!gpuLightDisable && i <= gpuLightTotal)
+        map[i] = (gpuLightIds >> (i * 4)) & 0x7, i++;
+    map[i] = -1; // End
     gpuRender->setLightMap(map);
 }
 
@@ -783,11 +784,11 @@ template <int i> void Gpu::writeLightSpotH(uint32_t mask, uint32_t value) {
 }
 
 template <int i> void Gpu::writeLightConfig(uint32_t mask, uint32_t value) {
-    // Write to a light's configuration and update the renderer's type
-    // TODO: handle diffuse and factor bits
+    // Write to a light's configuration and update the renderer's state
+    // TODO: handle the geometric factor bits
     mask &= 0xF;
     gpuLightConfig[i] = (gpuLightConfig[i] & ~mask) | (value & mask);
-    gpuRender->setLightType(i, gpuLightConfig[i] & BIT(0));
+    gpuRender->setLightConfig(i, gpuLightConfig[i] & BIT(0), gpuLightConfig[i] & BIT(1));
 }
 
 template <int i> void Gpu::writeLightAtnBias(uint32_t mask, uint32_t value) {
@@ -844,6 +845,13 @@ void Gpu::writeLightLutIdx(uint32_t mask, uint32_t value) {
     // Write to the light LUT index register
     mask &= 0x1FFF;
     gpuLightLutIdx = (gpuLightLutIdx & ~mask) | (value & mask);
+}
+
+void Gpu::writeLightDisable(uint32_t mask, uint32_t value) {
+    // Write to the light disable register and update the map
+    mask &= 0x1;
+    gpuLightDisable = (gpuLightDisable & ~mask) | (value & mask);
+    updateLightMap();
 }
 
 void Gpu::writeLightLutData(uint32_t mask, uint32_t value) {

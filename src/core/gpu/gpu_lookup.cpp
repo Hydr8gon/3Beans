@@ -134,7 +134,7 @@ void (Gpu::*Gpu::cmdWrites[])(uint32_t, uint32_t) {
     &Gpu::writeUnkCmd, &Gpu::writeLightConfig<7>, &Gpu::writeLightAtnBias<7>, &Gpu::writeLightAtnScl<7>, // 0x1B8-0x1BB
     &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x1BC-0x1BF
     &Gpu::writeLightBaseAmb, &Gpu::writeUnkCmd, &Gpu::writeLightTotal, &Gpu::writeLightConfig0, // 0x1C0-0x1C3
-    &Gpu::writeLightConfig1, &Gpu::writeLightLutIdx, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x1C4-0x1C7
+    &Gpu::writeLightConfig1, &Gpu::writeLightLutIdx, &Gpu::writeLightDisable, &Gpu::writeUnkCmd, // 0x1C4-0x1C7
     &Gpu::writeLightLutData, &Gpu::writeLightLutData, &Gpu::writeLightLutData, &Gpu::writeLightLutData, // 0x1C8-0x1CB
     &Gpu::writeLightLutData, &Gpu::writeLightLutData, &Gpu::writeLightLutData, &Gpu::writeLightLutData, // 0x1CC-0x1CF
     &Gpu::writeLightLutAbs, &Gpu::writeLightLutSel, &Gpu::writeLightLutScl, &Gpu::writeUnkCmd, // 0x1D0-0x1D3

@@ -752,6 +752,7 @@ template <typename T> T Memory::ioRead(CpuId id, uint32_t address) {
                 DEF_IO32(0x1040170C, data = core.gpu.readLightConfig0()) // GPU_LIGHT_CONFIG0
                 DEF_IO32(0x10401710, data = core.gpu.readLightConfig1()) // GPU_LIGHT_CONFIG1
                 DEF_IO32(0x10401714, data = core.gpu.readLightLutIdx()) // GPU_LIGHT_LUT_IDX
+                DEF_IO32(0x10401718, data = core.gpu.readLightDisable()) // GPU_LIGHT_DISABLE
                 DEF_IO32(0x10401720, data = core.gpu.readLightLutData()) // GPU_LIGHT_LUT_DATA
                 DEF_IO32(0x10401724, data = core.gpu.readLightLutData()) // GPU_LIGHT_LUT_DATA
                 DEF_IO32(0x10401728, data = core.gpu.readLightLutData()) // GPU_LIGHT_LUT_DATA

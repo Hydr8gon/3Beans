@@ -40,6 +40,7 @@ struct SoftLight {
     float atnBias;
     float atnScale;
     bool direction;
+    bool twoSided;
 };
 
 struct CombParam {
@@ -90,7 +91,7 @@ public:
     void setLightVector(int i, float x, float y, float z);
     void setLightSpot(int i, float x, float y, float z);
     void setLightAtten(int i, float bias, float scale);
-    void setLightType(int i, bool direction) { lights[i].direction = direction; }
+    void setLightConfig(int i, bool direction, bool twoSided);
     void setLightBaseAmb(float r, float g, float b);
     void setLightLutVal(LutId id, int i, float entry, float diff);
     void setLightLutMask(uint32_t mask) { lutMask = mask; }

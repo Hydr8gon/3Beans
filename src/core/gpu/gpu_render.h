@@ -61,7 +61,7 @@ public:
     virtual void setLightVector(int i, float x, float y, float z) = 0;
     virtual void setLightSpot(int i, float x, float y, float z) = 0;
     virtual void setLightAtten(int i, float bias, float scale) = 0;
-    virtual void setLightType(int i, bool direction) = 0;
+    virtual void setLightConfig(int i, bool direction, bool twoSided) = 0;
     virtual void setLightBaseAmb(float r, float g, float b) = 0;
     virtual void setLightLutVal(LutId id, int i, float entry, float diff) = 0;
     virtual void setLightLutMask(uint32_t mask) = 0;

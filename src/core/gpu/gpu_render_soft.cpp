@@ -294,10 +294,9 @@ void GpuRenderSoft::updateTexel(int i, float s, float t) {
 
 void GpuRenderSoft::updateFrag(float qx, float qy, float qz, float qw, float vx, float vy, float vz, float z) {
     // Extract a normal vector from the quaternion
-    float n = 2.0f / (qx * qx + qy * qy + qz * qz + qw * qw);
-    float nx = (qx * qz - qy * qw) * n;
-    float ny = (qy * qz + qx * qw) * n;
-    float nz = 1.0f - (qx * qx - qy * qy) * n;
+    float nx = 2.0f * (qx * qz + qy * qw);
+    float ny = 2.0f * (qy * qz - qx * qw);
+    float nz = qz * qz + qw * qw - qx * qx - qy * qy;
     normalize(nx, ny, nz);
 
     // Normalize the view vector and set base colors
@@ -314,9 +313,7 @@ void GpuRenderSoft::updateFrag(float qx, float qy, float qz, float qw, float vx,
         float lx = l.x + (l.direction ? 0.0f : vx);
         float ly = l.y + (l.direction ? 0.0f : vy);
         float lz = l.z + (l.direction ? 0.0f : vz);
-        float hx = (lx + vx) / 2;
-        float hy = (ly + vy) / 2;
-        float hz = (lz + vz) / 2;
+        float hx = lx + vx, hy = ly + vy, hz = lz + vz;
         float px = l.px, py = l.py, pz = l.pz;
         normalize(lx, ly, lz);
         normalize(hx, hy, hz);
@@ -339,6 +336,7 @@ void GpuRenderSoft::updateFrag(float qx, float qy, float qz, float qw, float vx,
         float rr = (lutMask & BIT(LUT_RR)) ? readLut(lutRr, inp, 6) : 1.0f;
         float rg = (lutMask & BIT(LUT_RG)) ? readLut(lutRg, inp, 5) : rr;
         float rb = (lutMask & BIT(LUT_RB)) ? readLut(lutRb, inp, 4) : rr;
+        float r[3] = { rr, rg, rb };
 
         // Apply distance attenuation with its unique LUT input if enabled
         if (lutMask & BIT(LUT_DA0 + i)) {
@@ -348,9 +346,9 @@ void GpuRenderSoft::updateFrag(float qx, float qy, float qz, float qw, float vx,
         }
 
         // Add the light components for each RGB value
-        float r[3] = { rr, rg, rb };
+        float diff = (l.twoSided || ln > 0.0f) ? abs(ln) : 0.0f;
         for (int j = 0; j < 3; j++) {
-            c[0][j] += sp * (l.ambient[j] + l.diffuse[j] * ln);
+            c[0][j] += sp * (l.ambient[j] + l.diffuse[j] * diff);
             c[1][j] += sp * (l.specular0[j] * d0 + l.specular1[j] * d1 * r[j]);
         }
 
@@ -433,8 +431,8 @@ void GpuRenderSoft::updateCombine(SoftVertex &v) {
                 break;
             case MODE_DOT3:
             case MODE_DOT3A:
-                out.r = out.g = out.b = 4.0f * c[0].r - 0.5f * c[1].r - 0.5f +
-                    c[0].g - 0.5f * c[1].g - 0.5f + c[0].b - 0.5f * c[1].b - 0.5f;
+                out.r = out.g = out.b = 4.0f * ((c[0].r - 0.5f) * (c[1].r - 0.5f) +
+                    (c[0].g - 0.5f) * (c[1].g - 0.5f) + (c[0].b - 0.5f) * (c[1].b - 0.5f));
                 break;
             case MODE_MULADD:
                 out.r = (c[0].r * c[1].r) + c[2].r;
@@ -494,8 +492,8 @@ void GpuRenderSoft::updateCombine(SoftVertex &v) {
                 out.a = c[0].a - c[1].a;
                 break;
             case MODE_DOT3A:
-                out.a = 4.0f * c[0].a - 0.5f * c[1].a - 0.5f + c[0].a -
-                    0.5f * c[1].a - 0.5f + c[0].a - 0.5f * c[1].a - 0.5f;
+                out.a = 4.0f * ((c[0].r - 0.5f) * (c[1].r - 0.5f) + (c[0].g -
+                    0.5f) * (c[1].g - 0.5f) + (c[0].b - 0.5f) * (c[1].b - 0.5f));
                 break;
             case MODE_MULADD:
                 out.a = (c[0].a * c[1].a) + c[2].a;
@@ -1206,6 +1204,12 @@ void GpuRenderSoft::setLightAtten(int i, float bias, float scale) {
     // Set a light source's attenuation bias and scale
     lights[i].atnBias = bias;
     lights[i].atnScale = scale;
+}
+
+void GpuRenderSoft::setLightConfig(int i, bool direction, bool twoSided) {
+    // Set a light source's type and side configuration
+    lights[i].direction = direction;
+    lights[i].twoSided = twoSided;
 }
 
 void GpuRenderSoft::setLightBaseAmb(float r, float g, float b) {

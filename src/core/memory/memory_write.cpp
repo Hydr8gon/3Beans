@@ -888,6 +888,7 @@ template <typename T> void Memory::ioWrite(CpuId id, uint32_t address, T value) 
                 DEF_IO32(0x1040170C, core.gpu.writeLightConfig0(IO_PARAMS)) // GPU_LIGHT_CONFIG0
                 DEF_IO32(0x10401710, core.gpu.writeLightConfig1(IO_PARAMS)) // GPU_LIGHT_CONFIG1
                 DEF_IO32(0x10401714, core.gpu.writeLightLutIdx(IO_PARAMS)) // GPU_LIGHT_LUT_IDX
+                DEF_IO32(0x10401718, core.gpu.writeLightDisable(IO_PARAMS)) // GPU_LIGHT_DISABLE
                 DEF_IO32(0x10401720, core.gpu.writeLightLutData(IO_PARAMS)) // GPU_LIGHT_LUT_DATA
                 DEF_IO32(0x10401724, core.gpu.writeLightLutData(IO_PARAMS)) // GPU_LIGHT_LUT_DATA
                 DEF_IO32(0x10401728, core.gpu.writeLightLutData(IO_PARAMS)) // GPU_LIGHT_LUT_DATA

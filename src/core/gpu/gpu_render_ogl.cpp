@@ -102,7 +102,7 @@ const char *GpuRenderOgl::fragBase = R"(
     uniform vec3 lightVector[8];
     uniform vec3 lightSpot[8];
     uniform vec2 lightAtten[8];
-    uniform int lightTypes[8];
+    uniform bvec2 lightConfigs[8];
     uniform vec3 lightBaseAmb;
     uniform int lutMask;
     uniform int lutAbsFlags[7];
@@ -129,7 +129,7 @@ const char *GpuRenderOgl::fragBase = R"(
     bool fragDone = false;
 
     float dot3(vec3 c0, vec3 c1) {
-        return 4.0 * c0.r - 0.5 * c1.r - 0.5 + c0.g - 0.5 * c1.g - 0.5 + c0.b - 0.5 * c1.b - 0.5;
+        return 4.0 * ((c0.r - 0.5) * (c1.r - 0.5) + (c0.g - 0.5) * (c1.g - 0.5) + (c0.b - 0.5) * (c1.b - 0.5));
     }
 
     float readLut(sampler1D lut, int i) {
@@ -138,10 +138,9 @@ const char *GpuRenderOgl::fragBase = R"(
     }
 
     void updateFrag() {
-        float n = 2.0f / dot(vtxNormQuat, vtxNormQuat);
-        float x = (vtxNormQuat.x * vtxNormQuat.z - vtxNormQuat.y * vtxNormQuat.w) * n;
-        float y = (vtxNormQuat.y * vtxNormQuat.z + vtxNormQuat.x * vtxNormQuat.w) * n;
-        float z = 1.0f - (vtxNormQuat.x * vtxNormQuat.x - vtxNormQuat.y * vtxNormQuat.y) * n;
+        float x = 2.0f * (vtxNormQuat.x * vtxNormQuat.z + vtxNormQuat.y * vtxNormQuat.w);
+        float y = 2.0f * (vtxNormQuat.y * vtxNormQuat.z - vtxNormQuat.x * vtxNormQuat.w);
+        float z = dot(vtxNormQuat.zw, vtxNormQuat.zw) - dot(vtxNormQuat.xy, vtxNormQuat.xy);
         vec3 normalVec = normalize(vec3(x, y, z));
         vec3 viewVec = normalize(vtxViewVec);
         fragColors[0] = vec4(lightBaseAmb, 0.0);
@@ -149,8 +148,8 @@ const char *GpuRenderOgl::fragBase = R"(
 
         for (int i = 0; lightMap[i] >= 0; i++) {
             int id = lightMap[i];
-            vec3 lightVec = lightVector[id] + (lightTypes[id] == 0 ? vtxViewVec : vec3(0.0));
-            vec3 halfVec = normalize((lightVec + vtxViewVec) / 2);
+            vec3 lightVec = lightVector[id] + (lightConfigs[id][0] ? vec3(0) : vtxViewVec);
+            vec3 halfVec = normalize(lightVec + vtxViewVec);
             vec3 spotVec = normalize(lightSpot[id]);
             lightVec = normalize(lightVec);
 
@@ -179,7 +178,8 @@ const char *GpuRenderOgl::fragBase = R"(
                 sp *= texture(lutDa, vec2(idx, id)).r;
             }
 
-            fragColors[0] += vec4(sp * (lightAmb[id] + lightDiff[id] * fragIdxs[3]), fr);
+            vec3 diff = (lightConfigs[id][1] || fragIdxs[3] > 0.0) ? lightDiff[id] * abs(fragIdxs[3]) : vec3(0);
+            fragColors[0] += vec4(sp * (lightAmb[id] + diff), fr);
             fragColors[1] += vec4(sp * (lightSpec0[id] * d0 + lightSpec1[id] * d1 * r), fr);
         }
         fragColors[0] = min(max(fragColors[0], 0.0), 1.0);
@@ -243,7 +243,7 @@ const char *GpuRenderOgl::fragBodyUber = R"(
                 case 3: color.a = getSrc(i, 0).a + getSrc(i, 1).a - 0.5; break;
                 case 4: color.a = mix(getSrc(i, 1).a, getSrc(i, 0).a, getSrc(i, 2).a); break;
                 case 5: color.a = getSrc(i, 0).a - getSrc(i, 1).a; break;
-                case 7: color.a = dot3(getSrc(i, 0).aaa, getSrc(i, 1).aaa); break;
+                case 7: color.a = dot3(getSrc(i, 0).rgb, getSrc(i, 1).rgb); break;
                 case 8: color.a = (getSrc(i, 0).a * getSrc(i, 1).a) + getSrc(i, 2).a; break;
                 case 9: color.a = (getSrc(i, 0).a + getSrc(i, 1).a) * getSrc(i, 2).a; break;
                 default: color.a = 1.0; break;
@@ -430,7 +430,7 @@ void GpuRenderOgl::setShader(GLint shader, bool frag) {
     lightVectorLoc = glGetUniformLocation(program, "lightVector");
     lightSpotLoc = glGetUniformLocation(program, "lightSpot");
     lightAttenLoc = glGetUniformLocation(program, "lightAtten");
-    lightTypesLoc = glGetUniformLocation(program, "lightTypes");
+    lightConfigsLoc = glGetUniformLocation(program, "lightConfigs");
     lightBaseAmbLoc = glGetUniformLocation(program, "lightBaseAmb");
     lutMaskLoc = glGetUniformLocation(program, "lutMask");
     lutAbsFlagsLoc = glGetUniformLocation(program, "lutAbsFlags");
@@ -455,7 +455,7 @@ void GpuRenderOgl::setShader(GLint shader, bool frag) {
     glUniform3fv(lightVectorLoc, 8, lightVector[0]);
     glUniform3fv(lightSpotLoc, 8, lightSpot[0]);
     glUniform2fv(lightAttenLoc, 8, lightAtten[0]);
-    glUniform1iv(lightTypesLoc, 8, lightTypes);
+    glUniform2iv(lightConfigsLoc, 8, lightConfigs[0]);
     glUniform3fv(lightBaseAmbLoc, 1, lightBaseAmb);
     glUniform1i(lutMaskLoc, lutMask);
     glUniform1iv(lutAbsFlagsLoc, 7, lutAbsFlags);
@@ -1348,10 +1348,11 @@ void GpuRenderOgl::setLightAtten(int i, float bias, float scale) {
     glUniform2fv(lightAttenLoc + i, 1, lightAtten[i]);
 }
 
-void GpuRenderOgl::setLightType(int i, bool direction) {
-    // Update one of the light type values
+void GpuRenderOgl::setLightConfig(int i, bool direction, bool twoSided) {
+    // Update one set of light configuration values
     flushVertices();
-    glUniform1i(lightTypesLoc + i, lightTypes[i] = direction);
+    lightConfigs[i][0] = direction, lightConfigs[i][1] = twoSided;
+    glUniform2iv(lightConfigsLoc + i, 1, lightConfigs[i]);
 }
 
 void GpuRenderOgl::setLightBaseAmb(float r, float g, float b) {

@@ -110,7 +110,7 @@ void Gpu::reset() {
     gpuLightLutScl = gpuLightIds = gpuAttrBase = gpuAttrFmt = 0;
     gpuAttrIdxList = gpuAttrNumVerts = gpuGshConfig = gpuAttrFirstIdx = 0;
     gpuVshNumAttr = gpuVshOutTotal = gpuPrimConfig = gpuPrimRestart = 0;
-    gpuGshBools = gpuGshInputCfg = gpuVshBools = 0;
+    gpuLightDisable = gpuGshBools = gpuGshInputCfg = gpuVshBools = 0;
     gpuGshEntry = gpuGshAttrIds = gpuGshOutMask = gpuGshCodeIdx = gpuGshDescIdx = 0;
     gpuVshEntry = gpuVshAttrIds = gpuVshOutMask = gpuVshCodeIdx = gpuVshDescIdx = 0;
     shdMapDirty = fixedDirty = false;
@@ -326,6 +326,7 @@ void Gpu::syncRender(bool end) {
     writeLightTotal(0xFFFFFFFF, gpuLightTotal);
     writeLightConfig0(0xFFFFFFFF, gpuLightConfig0);
     writeLightConfig1(0xFFFFFFFF, gpuLightConfig1);
+    writeLightDisable(0xFFFFFFFF, gpuLightDisable);
     writeLightLutAbs(0xFFFFFFFF, gpuLightLutAbs);
     writeLightLutSel(0xFFFFFFFF, gpuLightLutSel);
     writeLightLutScl(0xFFFFFFFF, gpuLightLutScl);
