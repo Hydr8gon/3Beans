@@ -39,6 +39,7 @@ public:
     virtual void setTexBorder(int i, float *color) = 0;
     virtual void setTexFmt(int i, TexFmt format) = 0;
     virtual void setTexWrap(int i, TexWrap wrapS, TexWrap wrapT) = 0;
+    virtual void setTexFilter(int i, bool magFilter, bool minFilter) = 0;
     virtual void setCombSrcs(int i, CombSrc *srcs) = 0;
     virtual void setCombOpers(int i, CombOper *opers) = 0;
     virtual void setCombModes(int i, CalcMode *modes) = 0;

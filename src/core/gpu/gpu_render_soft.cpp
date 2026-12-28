@@ -87,26 +87,25 @@ SoftVertex GpuRenderSoft::intersect(SoftVertex &v1, SoftVertex &v2, float x1, fl
     return v;
 }
 
-int32_t GpuRenderSoft::procTexCoord(float c, uint16_t size, TexWrap wrap) {
-    // Scale a float coordinate and return it if within texture bounds
-    int32_t i = int32_t(c * size);
-    if (uint32_t(i) < size) return i;
+int32_t GpuRenderSoft::procTexCoord(int32_t c, uint16_t size, TexWrap wrap) {
+    // Use the raw coordinate if within texture bounds
+    if (uint32_t(c) < size) return c;
 
     // Handle texture wrapping explicitly for each side based on mode
-    if (i < 0) { // Negative
+    if (c < 0) { // Negative
         switch (wrap) {
             case WRAP_CLAMP: return 0;
             case WRAP_BORDER: return -1;
-            case WRAP_REPEAT: return i + (~i / size + 1) * size;
-            case WRAP_MIRROR: return ((i += (~i / (size * 2) + 1) * (size * 2)) < size) ? i : (size * 2 + ~i);
+            case WRAP_REPEAT: return c + (~c / size + 1) * size;
+            case WRAP_MIRROR: return ((c += (~c / (size * 2) + 1) * (size * 2)) < size) ? c : (size * 2 + ~c);
         }
     }
     else { // Positive
         switch (wrap) {
             case WRAP_CLAMP: return size - 1;
             case WRAP_BORDER: return -1;
-            case WRAP_REPEAT: return i % size;
-            case WRAP_MIRROR: return ((i %= size * 2) < size) ? i : (size * 2 + ~i);
+            case WRAP_REPEAT: return c % size;
+            case WRAP_MIRROR: return ((c %= size * 2) < size) ? c : (size * 2 + ~c);
         }
     }
 }
@@ -138,27 +137,67 @@ uint8_t GpuRenderSoft::stencilOp(uint8_t value, StenOper oper) {
     }
 }
 
+void GpuRenderSoft::invalidateTexels(int i) {
+    // Increment a tag to invalidate texels and reset on overflow to avoid false positives
+    if (++texelTags[i] != 0) return;
+    memset(texelCache[i], 0, sizeof(texelCache[0]));
+    texelTags[i] = 1;
+}
+
 void GpuRenderSoft::updateTexel(int i, float s, float t) {
-    // Catch silly invalid textures like in Pokemon X/Y
-    if (!texWidths[i] || !texHeights[i]) {
-        texColors[i] = zeroColor;
+    // Use the nearest texel directly if linear filtering is disabled
+    if (!texFilters[i]) {
+        texColors[i] = getRawTexel(i, s * texWidths[i], t * texHeights[i]);
         return;
     }
 
-    // Process texture coordinates and return the border color if used
-    int32_t u = procTexCoord(s, texWidths[i], texWrapS[i]);
-    int32_t v = procTexCoord(t, texHeights[i], texWrapT[i]);
-    if (u < 0 || v < 0) {
-        texColors[i] = texBorders[i];
-        return;
-    }
+    // Determine coordinates for the 4 closest texels to a point
+    s = s * texWidths[i] - 0.5f;
+    t = t * texHeights[i] - 0.5f;
+    float u = abs(s), v = abs(t);
+    int32_t u0 = int32_t(u), u1 = u0 + 1;
+    int32_t v0 = int32_t(v), v1 = v0 + 1;
+    u -= u0, v -= v0;
+    if (s < 0.0f) u0 = -u0, u1 = -u1;
+    if (t < 0.0f) v0 = -v0, v1 = -v1;
 
-    // Flip the Y-axis and use cached texel if coordinates are unchanged
-    v = texHeights[i] - v - 1;
-    if (lastU[i] == u && lastV[i] == v)
-        return;
+    // Sample all four texels
+    SoftColor &c00 = getRawTexel(i, u0, v0);
+    SoftColor &c01 = getRawTexel(i, u0, v1);
+    SoftColor &c10 = getRawTexel(i, u1, v0);
+    SoftColor &c11 = getRawTexel(i, u1, v1);
+
+    // Calculate weights for each texel
+    float iu = 1.0f - u, iv = 1.0f - v;
+    float w00 = iu * iv;
+    float w01 = iu * v;
+    float w10 = u * iv;
+    float w11 = u * v;
+
+    // Blend the texels to produce a final color
+    texColors[i].r = c00.r * w00 + c01.r * w01 + c10.r * w10 + c11.r * w11;
+    texColors[i].g = c00.g * w00 + c01.g * w01 + c10.g * w10 + c11.g * w11;
+    texColors[i].b = c00.b * w00 + c01.b * w01 + c10.b * w10 + c11.b * w11;
+    texColors[i].a = c00.a * w00 + c01.a * w01 + c10.a * w10 + c11.a * w11;
+}
+
+SoftColor &GpuRenderSoft::getRawTexel(int i, int32_t u, int32_t v) {
+    // Process texture coordinates and handle special cases like border color
+    if (!texWidths[i] || !texHeights[i]) return zeroColor;
+    u = procTexCoord(u, texWidths[i], texWrapS[i]);
+    v = procTexCoord(v, texHeights[i], texWrapT[i]);
+    if (u < 0 || v < 0) return texBorders[i];
+
+    // Use a cached texel if present and valid, or prepare to cache a new one
+    TexelCache *cache = (u < 1024 && v < 1024) ? &texelCache[i][u][v] : nullptr;
+    if (cache) {
+        if (cache->tag == texelTags[i]) return cache->texel;
+        cache->tag = texelTags[i];
+    }
+    SoftColor &color = cache ? cache->texel : texelCache[i][0][0].texel;
 
     // Convert the texture coordinates to a swizzled memory offset
+    v = texHeights[i] - v - 1;
     uint32_t value, ofs = (u & 0x1) | ((u << 1) & 0x4) | ((u << 2) & 0x10);
     ofs |= ((v << 1) & 0x2) | ((v << 2) & 0x8) | ((v << 3) & 0x20);
     ofs += ((v & ~0x7) * texWidths[i]) + ((u & ~0x7) << 3);
@@ -167,76 +206,76 @@ void GpuRenderSoft::updateTexel(int i, float s, float t) {
     switch (texFmts[i]) {
     case TEX_RGBA8:
         value = core.memory.read<uint32_t>(ARM11, texAddrs[i] + ofs * 4);
-        texColors[i].r = float((value >> 24) & 0xFF) / 0xFF;
-        texColors[i].g = float((value >> 16) & 0xFF) / 0xFF;
-        texColors[i].b = float((value >> 8) & 0xFF) / 0xFF;
-        texColors[i].a = float((value >> 0) & 0xFF) / 0xFF;
-        break;
+        color.r = float((value >> 24) & 0xFF) / 0xFF;
+        color.g = float((value >> 16) & 0xFF) / 0xFF;
+        color.b = float((value >> 8) & 0xFF) / 0xFF;
+        color.a = float((value >> 0) & 0xFF) / 0xFF;
+        return color;
     case TEX_RGB8:
-        texColors[i].r = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs * 3 + 2)) / 0xFF;
-        texColors[i].g = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs * 3 + 1)) / 0xFF;
-        texColors[i].b = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs * 3 + 0)) / 0xFF;
-        texColors[i].a = 1.0f;
-        break;
+        color.r = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs * 3 + 2)) / 0xFF;
+        color.g = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs * 3 + 1)) / 0xFF;
+        color.b = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs * 3 + 0)) / 0xFF;
+        color.a = 1.0f;
+        return color;
     case TEX_RGB5A1:
         value = core.memory.read<uint16_t>(ARM11, texAddrs[i] + ofs * 2);
-        texColors[i].r = float((value >> 11) & 0x1F) / 0x1F;
-        texColors[i].g = float((value >> 6) & 0x1F) / 0x1F;
-        texColors[i].b = float((value >> 1) & 0x1F) / 0x1F;
-        texColors[i].a = (value & BIT(0)) ? 1.0f : 0.0f;
-        break;
+        color.r = float((value >> 11) & 0x1F) / 0x1F;
+        color.g = float((value >> 6) & 0x1F) / 0x1F;
+        color.b = float((value >> 1) & 0x1F) / 0x1F;
+        color.a = (value & BIT(0)) ? 1.0f : 0.0f;
+        return color;
     case TEX_RGB565:
         value = core.memory.read<uint16_t>(ARM11, texAddrs[i] + ofs * 2);
-        texColors[i].r = float((value >> 11) & 0x1F) / 0x1F;
-        texColors[i].g = float((value >> 5) & 0x3F) / 0x3F;
-        texColors[i].b = float((value >> 0) & 0x1F) / 0x1F;
-        texColors[i].a = 1.0f;
-        break;
+        color.r = float((value >> 11) & 0x1F) / 0x1F;
+        color.g = float((value >> 5) & 0x3F) / 0x3F;
+        color.b = float((value >> 0) & 0x1F) / 0x1F;
+        color.a = 1.0f;
+        return color;
     case TEX_RGBA4:
         value = core.memory.read<uint16_t>(ARM11, texAddrs[i] + ofs * 2);
-        texColors[i].r = float((value >> 12) & 0xF) / 0xF;
-        texColors[i].g = float((value >> 8) & 0xF) / 0xF;
-        texColors[i].b = float((value >> 4) & 0xF) / 0xF;
-        texColors[i].a = float((value >> 0) & 0xF) / 0xF;
-        break;
+        color.r = float((value >> 12) & 0xF) / 0xF;
+        color.g = float((value >> 8) & 0xF) / 0xF;
+        color.b = float((value >> 4) & 0xF) / 0xF;
+        color.a = float((value >> 0) & 0xF) / 0xF;
+        return color;
     case TEX_LA8:
         value = core.memory.read<uint16_t>(ARM11, texAddrs[i] + ofs * 2);
-        texColors[i].r = texColors[i].g = texColors[i].b = float((value >> 8) & 0xFF) / 0xFF;
-        texColors[i].a = float((value >> 0) & 0xFF) / 0xFF;
-        break;
+        color.r = color.g = color.b = float((value >> 8) & 0xFF) / 0xFF;
+        color.a = float((value >> 0) & 0xFF) / 0xFF;
+        return color;
     case TEX_RG8:
         value = core.memory.read<uint16_t>(ARM11, texAddrs[i] + ofs * 2);
-        texColors[i].r = float((value >> 8) & 0xFF) / 0xFF;
-        texColors[i].g = float((value >> 0) & 0xFF) / 0xFF;
-        texColors[i].b = 0.0f, texColors[i].a = 1.0f;
-        break;
+        color.r = float((value >> 8) & 0xFF) / 0xFF;
+        color.g = float((value >> 0) & 0xFF) / 0xFF;
+        color.b = 0.0f, color.a = 1.0f;
+        return color;
     case TEX_L8:
-        texColors[i].r = texColors[i].g = texColors[i].b =
+        color.r = color.g = color.b =
             float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs)) / 0xFF;
-        texColors[i].a = 1.0f;
-        break;
+        color.a = 1.0f;
+        return color;
     case TEX_A8:
-        texColors[i].r = texColors[i].g = texColors[i].b = 0.0f;
-        texColors[i].a = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs)) / 0xFF;
-        break;
+        color.r = color.g = color.b = 0.0f;
+        color.a = float(core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs)) / 0xFF;
+        return color;
     case TEX_LA4:
         value = core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs);
-        texColors[i].r = texColors[i].g = texColors[i].b = float((value >> 4) & 0xF) / 0xF;
-        texColors[i].a = float((value >> 0) & 0xF) / 0xF;
-        break;
+        color.r = color.g = color.b = float((value >> 4) & 0xF) / 0xF;
+        color.a = float((value >> 0) & 0xF) / 0xF;
+        return color;
     case TEX_L4:
         value = core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs / 2);
-        texColors[i].r = texColors[i].g = texColors[i].b = float((value >> ((ofs & 0x1) * 4)) & 0xF) / 0xF;
-        texColors[i].a = 1.0f;
-        break;
+        color.r = color.g = color.b = float((value >> ((ofs & 0x1) * 4)) & 0xF) / 0xF;
+        color.a = 1.0f;
+        return color;
     case TEX_A4:
         value = core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs / 2);
-        texColors[i].r = texColors[i].g = texColors[i].b = 0.0f;
-        texColors[i].a = float((value >> ((ofs & 0x1) * 4)) & 0xF) / 0xF;
-        break;
+        color.r = color.g = color.b = 0.0f;
+        color.a = float((value >> ((ofs & 0x1) * 4)) & 0xF) / 0xF;
+        return color;
     case TEX_UNK:
-        texColors[i] = oneColor;
-        break;
+        color = oneColor;
+        return color;
 
     case TEX_ETC1: case TEX_ETC1A4:
         // Adjust the offset for 4x4 ETC1 tiles and read alpha if provided
@@ -244,11 +283,11 @@ void GpuRenderSoft::updateTexel(int i, float s, float t) {
         if (texFmts[i] == TEX_ETC1A4) {
             ofs = (ofs & ~0xF) + 8;
             value = core.memory.read<uint8_t>(ARM11, texAddrs[i] + ofs - 8 + idx / 2);
-            texColors[i].a = float((value >> ((idx & 0x1) * 4)) & 0xF) / 0xF;
+            color.a = float((value >> ((idx & 0x1) * 4)) & 0xF) / 0xF;
         }
         else {
             ofs = (ofs & ~0xF) >> 1;
-            texColors[i].a = 1.0f;
+            color.a = 1.0f;
         }
 
         // Decode an ETC1 texel based on the block it falls in and the base color mode
@@ -257,39 +296,36 @@ void GpuRenderSoft::updateTexel(int i, float s, float t) {
         if ((((val2 & BIT(0)) ? v : u) & 0x3) < 2) { // Block 1
             int16_t tbl = etc1Tables[(val2 >> 5) & 0x7][((val1 >> (idx + 15)) & 0x2) | ((val1 >> idx) & 0x1)];
             if (val2 & BIT(1)) { // Differential
-                texColors[i].r = float(((val2 >> 27) & 0x1F) * 0x21 / 4 + tbl);
-                texColors[i].g = float(((val2 >> 19) & 0x1F) * 0x21 / 4 + tbl);
-                texColors[i].b = float(((val2 >> 11) & 0x1F) * 0x21 / 4 + tbl);
+                color.r = float(((val2 >> 27) & 0x1F) * 0x21 / 4 + tbl);
+                color.g = float(((val2 >> 19) & 0x1F) * 0x21 / 4 + tbl);
+                color.b = float(((val2 >> 11) & 0x1F) * 0x21 / 4 + tbl);
             }
             else { // Individual
-                texColors[i].r = float(((val2 >> 28) & 0xF) * 0x11 + tbl);
-                texColors[i].g = float(((val2 >> 20) & 0xF) * 0x11 + tbl);
-                texColors[i].b = float(((val2 >> 12) & 0xF) * 0x11 + tbl);
+                color.r = float(((val2 >> 28) & 0xF) * 0x11 + tbl);
+                color.g = float(((val2 >> 20) & 0xF) * 0x11 + tbl);
+                color.b = float(((val2 >> 12) & 0xF) * 0x11 + tbl);
             }
         }
         else { // Block 2
             int16_t tbl = etc1Tables[(val2 >> 2) & 0x7][((val1 >> (idx + 15)) & 0x2) | ((val1 >> idx) & 0x1)];
             if (val2 & BIT(1)) { // Differential
-                texColors[i].r = float((((val2 >> 27) & 0x1F) + (int8_t(val2 >> 19) >> 5)) * 0x21 / 4 + tbl);
-                texColors[i].g = float((((val2 >> 19) & 0x1F) + (int8_t(val2 >> 11) >> 5)) * 0x21 / 4 + tbl);
-                texColors[i].b = float((((val2 >> 11) & 0x1F) + (int8_t(val2 >> 3) >> 5)) * 0x21 / 4 + tbl);
+                color.r = float((((val2 >> 27) & 0x1F) + (int8_t(val2 >> 19) >> 5)) * 0x21 / 4 + tbl);
+                color.g = float((((val2 >> 19) & 0x1F) + (int8_t(val2 >> 11) >> 5)) * 0x21 / 4 + tbl);
+                color.b = float((((val2 >> 11) & 0x1F) + (int8_t(val2 >> 3) >> 5)) * 0x21 / 4 + tbl);
             }
             else { // Individual
-                texColors[i].r = float(((val2 >> 24) & 0xF) * 0x11 + tbl);
-                texColors[i].g = float(((val2 >> 16) & 0xF) * 0x11 + tbl);
-                texColors[i].b = float(((val2 >> 8) & 0xF) * 0x11 + tbl);
+                color.r = float(((val2 >> 24) & 0xF) * 0x11 + tbl);
+                color.g = float(((val2 >> 16) & 0xF) * 0x11 + tbl);
+                color.b = float(((val2 >> 8) & 0xF) * 0x11 + tbl);
             }
         }
 
         // Normalize and clamp the final color values
-        texColors[i].r = std::min(1.0f, std::max(0.0f, texColors[i].r / 255));
-        texColors[i].g = std::min(1.0f, std::max(0.0f, texColors[i].g / 255));
-        texColors[i].b = std::min(1.0f, std::max(0.0f, texColors[i].b / 255));
-        break;
+        color.r = std::min(1.0f, std::max(0.0f, color.r / 255));
+        color.g = std::min(1.0f, std::max(0.0f, color.g / 255));
+        color.b = std::min(1.0f, std::max(0.0f, color.b / 255));
+        return color;
     }
-
-    // Cache texel coordinates to avoid decoding multiple times
-    lastU[i] = u, lastV[i] = v;
 }
 
 void GpuRenderSoft::updateFrag(float qx, float qy, float qz, float qw, float vx, float vy, float vz, float z) {
@@ -1045,14 +1081,14 @@ void GpuRenderSoft::setPrimMode(PrimMode mode) {
 void GpuRenderSoft::setTexAddr(int i, uint32_t address) {
     // Set one of the texture addresses and invalidate its cache
     texAddrs[i] = address;
-    lastU[i] = lastV[i] = -1;
+    invalidateTexels(i);
 }
 
 void GpuRenderSoft::setTexDims(int i, uint16_t width, uint16_t height) {
     // Set one of the texture unit widths/heights and invalidate its cache
     texWidths[i] = width;
     texHeights[i] = height;
-    lastU[i] = lastV[i] = -1;
+    invalidateTexels(i);
 }
 
 void GpuRenderSoft::setTexBorder(int i, float *color) {
@@ -1066,13 +1102,19 @@ void GpuRenderSoft::setTexBorder(int i, float *color) {
 void GpuRenderSoft::setTexFmt(int i, TexFmt format) {
     // Set one of the texture formats and invalidate its cache
     texFmts[i] = format;
-    lastU[i] = lastV[i] = -1;
+    invalidateTexels(i);
 }
 
 void GpuRenderSoft::setTexWrap(int i, TexWrap wrapS, TexWrap wrapT) {
     // Set one of the texture S/T wrap types
     texWrapS[i] = wrapS;
     texWrapT[i] = wrapT;
+}
+
+void GpuRenderSoft::setTexFilter(int i, bool magFilter, bool minFilter) {
+    // Set one of the texture magnification filter types
+    // TODO: implement LOD and use minification types too
+    texFilters[i] = magFilter;
 }
 
 void GpuRenderSoft::setCombSrcs(int i, CombSrc *srcs) {

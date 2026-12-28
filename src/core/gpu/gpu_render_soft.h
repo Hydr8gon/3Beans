@@ -30,6 +30,11 @@ struct SoftColor {
     float r, g, b, a;
 };
 
+struct TexelCache {
+    SoftColor texel;
+    uint32_t tag;
+};
+
 struct SoftLight {
     float specular0[3];
     float specular1[3];
@@ -69,6 +74,7 @@ public:
     void setTexBorder(int i, float *color);
     void setTexFmt(int i, TexFmt format);
     void setTexWrap(int i, TexWrap wrapS, TexWrap wrapT);
+    void setTexFilter(int i, bool magFilter, bool minFilter);
     void setCombSrcs(int i, CombSrc *srcs);
     void setCombOpers(int i, CombOper *opers);
     void setCombModes(int i, CalcMode *modes);
@@ -125,8 +131,6 @@ private:
     SoftColor texColors[3] = {};
     SoftColor fragColors[2] = {};
     SoftColor primColor = {};
-    int64_t lastU[3] = { -1, -1, -1 };
-    int64_t lastV[3] = { -1, -1, -1 };
     uint16_t paramMask = 0;
     uint16_t combMask = 0;
     uint8_t combEnd = -1;
@@ -143,6 +147,7 @@ private:
     TexFmt texFmts[3] = {};
     TexWrap texWrapS[3] = {};
     TexWrap texWrapT[3] = {};
+    bool texFilters[3] = {};
     CombSrc combSrcs[6][6] = {};
     CombOper combOpers[6][6] = {};
     CalcMode combModes[6][2] = {};
@@ -194,15 +199,21 @@ private:
     uint8_t stencilValue = 0;
     bool stencilEnable = false;
 
+    uint32_t texelTags[3] = {};
+    TexelCache texelCache[3][1024][1024] = {};
+
     template <bool doX> static SoftVertex interpolate(SoftVertex &v1, SoftVertex &v2, float x1, float x, float x2);
     static SoftVertex intersect(SoftVertex &v1, SoftVertex &v2, float x1, float x2);
-    static int32_t procTexCoord(float c, uint16_t size, TexWrap wrap);
+    static int32_t procTexCoord(int32_t c, uint16_t size, TexWrap wrap);
     static void normalize(float &x, float &y, float &z);
 
     float readLut(float (*lut)[2], float *inp, int i);
     uint8_t stencilOp(uint8_t value, StenOper oper);
 
+    void invalidateTexels(int i);
     void updateTexel(int i, float s, float t);
+    SoftColor &getRawTexel(int i, int32_t u, int32_t v);
+
     void updateFrag(float qx, float qy, float qz, float qw, float vx, float vy, float vz, float z);
     void updateCombine(SoftVertex &v);
     CombParam cacheParam(int i, int j);

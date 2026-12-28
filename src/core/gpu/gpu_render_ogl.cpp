@@ -743,8 +743,8 @@ void GpuRenderOgl::updateTextures() {
         }
 
         // Update texture parameters and finish if already cached
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, texMagFilters[i]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, texMinFilters[i]);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, texWrapS[i]);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, texWrapT[i]);
         glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, texBorders[i]);
@@ -1136,6 +1136,14 @@ void GpuRenderOgl::setTexWrap(int i, TexWrap wrapS, TexWrap wrapT) {
         case WRAP_REPEAT: texWrapT[i] = GL_REPEAT; return;
         case WRAP_MIRROR: texWrapT[i] = GL_MIRRORED_REPEAT; return;
     }
+}
+
+void GpuRenderOgl::setTexFilter(int i, bool magFilter, bool minFilter) {
+    // Set a texture unit's magnification/minification filters and mark it as dirty
+    flushVertices();
+    texDirty |= BIT(i);
+    texMagFilters[i] = magFilter ? GL_LINEAR : GL_NEAREST;
+    texMinFilters[i] = minFilter ? GL_LINEAR : GL_NEAREST;
 }
 
 void GpuRenderOgl::setCombSrcs(int i, CombSrc *srcs) {

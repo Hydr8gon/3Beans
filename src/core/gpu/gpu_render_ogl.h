@@ -75,6 +75,7 @@ public:
     void setTexBorder(int i, float *color);
     void setTexFmt(int i, TexFmt format);
     void setTexWrap(int i, TexWrap wrapS, TexWrap wrapT);
+    void setTexFilter(int i, bool magFilter, bool minFilter);
     void setCombSrcs(int i, CombSrc *srcs);
     void setCombOpers(int i, CombOper *opers);
     void setCombModes(int i, CalcMode *modes);
@@ -179,6 +180,8 @@ private:
     TexFmt texFmts[3] = {};
     GLint texWrapS[3] = {};
     GLint texWrapT[3] = {};
+    GLint texMagFilters[3] = {};
+    GLint texMinFilters[3] = {};
 
     struct CombData {
         GLint combSrcs[12][3] = {};

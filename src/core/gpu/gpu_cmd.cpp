@@ -412,10 +412,11 @@ template <int i> void Gpu::writeTexDim(uint32_t mask, uint32_t value) {
 
 template <int i> void Gpu::writeTexParam(uint32_t mask, uint32_t value) {
     // Write to one of the texture parameter registers and update the renderer's state
-    // TODO: use bits other than coordinate wraps
+    // TODO: use bits other than wraps and filters
     mask &= (i ? 0x1FFFFFF : 0x71FFFFFF);
     gpuTexParam[i] = (gpuTexParam[i] & ~mask) | (value & mask);
     gpuRender->setTexWrap(i, TexWrap((gpuTexParam[i] >> 12) & 0x3), TexWrap((gpuTexParam[i] >> 8) & 0x3));
+    gpuRender->setTexFilter(i, gpuTexParam[i] & BIT(1), gpuTexParam[i] & BIT(2));
 }
 
 template <int i> void Gpu::writeTexAddr1(uint32_t mask, uint32_t value) {
