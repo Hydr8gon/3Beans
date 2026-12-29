@@ -199,8 +199,9 @@ private:
     uint8_t stencilValue = 0;
     bool stencilEnable = false;
 
-    uint32_t texelTags[3] = {};
-    TexelCache texelCache[3][1024][1024] = {};
+    TexelCache texelCache[3][128][128] = {};
+    uint32_t texelTags[3] = { 1, 1, 1 };
+    uint32_t maxTags[3] = { 1, 1, 1 };
 
     template <bool doX> static SoftVertex interpolate(SoftVertex &v1, SoftVertex &v2, float x1, float x, float x2);
     static SoftVertex intersect(SoftVertex &v1, SoftVertex &v2, float x1, float x2);

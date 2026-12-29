@@ -140,19 +140,21 @@ void GpuShaderInterp::cacheDesc(ShaderDesc &desc, uint32_t value) {
 }
 
 void GpuShaderInterp::startList() {
-    // Increment the vertex tag to invalidate cache and reset on overflow to avoid false positives
-    if (++vtxTag) return;
+    // Increment the vertex tag to invalidate cache and eventually reset to prevent overflow
+    vtxTag = ++maxTag;
+    if (vtxTag < 0x80000000) return;
     memset(vtxCache, 0, sizeof(vtxCache));
-    vtxTag = 1;
+    vtxTag = maxTag = 1;
 }
 
 void GpuShaderInterp::processVtx(uint32_t idx) {
-    // Get an entry in the vertex cache, up to the first 256 in a list
-    idx = std::min<uint32_t>(0x100, idx);
-    VertexCache &cache = vtxCache[idx];
+    // Get an entry in the vertex cache, and a tag adjusted for wraparound
+    VertexCache &cache = vtxCache[idx & 0xFFF];
+    uint32_t tag = vtxTag + (idx >> 12);
+    if (tag > maxTag) maxTag = tag;
 
-    // Skip processing the vertex if it's cached and not outdated
-    if (idx < 0x100 && cache.tag == vtxTag && !gshInCount)
+    // Skip processing the vertex if it's cached with a matching tag
+    if (cache.tag == tag && !gshInCount)
         return gpuRender.submitVertex(cache.vtx);
 
     // Run the vertex shader
@@ -160,7 +162,7 @@ void GpuShaderInterp::processVtx(uint32_t idx) {
 
     // Cache and submit a vertex from the output if geometry shader is disabled
     if (!gshInCount) {
-        cache.tag = vtxTag;
+        cache.tag = tag;
         buildVertex(cache.vtx);
         return gpuRender.submitVertex(cache.vtx);
     }

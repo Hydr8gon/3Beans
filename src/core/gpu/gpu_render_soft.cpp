@@ -138,10 +138,11 @@ uint8_t GpuRenderSoft::stencilOp(uint8_t value, StenOper oper) {
 }
 
 void GpuRenderSoft::invalidateTexels(int i) {
-    // Increment a tag to invalidate texels and reset on overflow to avoid false positives
-    if (++texelTags[i] != 0) return;
+    // Increment a tag to invalidate texels and eventually reset to prevent overflow
+    texelTags[i] = ++maxTags[i];
+    if (texelTags[i] < 0x80000000) return;
     memset(texelCache[i], 0, sizeof(texelCache[0]));
-    texelTags[i] = 1;
+    texelTags[i] = maxTags[i] = 1;
 }
 
 void GpuRenderSoft::updateTexel(int i, float s, float t) {
@@ -188,13 +189,15 @@ SoftColor &GpuRenderSoft::getRawTexel(int i, int32_t u, int32_t v) {
     v = procTexCoord(v, texHeights[i], texWrapT[i]);
     if (u < 0 || v < 0) return texBorders[i];
 
-    // Use a cached texel if present and valid, or prepare to cache a new one
-    TexelCache *cache = (u < 1024 && v < 1024) ? &texelCache[i][u][v] : nullptr;
-    if (cache) {
-        if (cache->tag == texelTags[i]) return cache->texel;
-        cache->tag = texelTags[i];
-    }
-    SoftColor &color = cache ? cache->texel : texelCache[i][0][0].texel;
+    // Get an entry in the texel cache, and a tag adjusted for wraparound
+    TexelCache *cache = &texelCache[i][u & 0x7F][v & 0x7F];
+    uint32_t tag = texelTags[i] + (v >> 7) * 16 + (u >> 7);
+    if (tag > maxTags[i]) maxTags[i] = tag;
+
+    // Skip decoding the texel if already cached, or prepare to cache it
+    SoftColor &color = cache->texel;
+    if (cache->tag == tag) return color;
+    cache->tag = tag;
 
     // Convert the texture coordinates to a swizzled memory offset
     v = texHeights[i] - v - 1;

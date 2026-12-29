@@ -89,8 +89,9 @@ private:
     static void (GpuShaderInterp::*vshInstrs[0x40])(ShaderCode&);
     static void (GpuShaderInterp::*gshInstrs[0x40])(ShaderCode&);
 
-    VertexCache vtxCache[0x101] = {};
+    VertexCache vtxCache[0x1000] = {};
     uint32_t vtxTag = 1;
+    uint32_t maxTag = 1;
 
     float *dstRegs[0x20];
     float (*shdFloats)[4];
