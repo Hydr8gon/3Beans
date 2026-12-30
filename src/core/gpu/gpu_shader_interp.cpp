@@ -154,7 +154,7 @@ void GpuShaderInterp::processVtx(uint32_t idx) {
     if (tag > maxTag) maxTag = tag;
 
     // Skip processing the vertex if it's cached with a matching tag
-    if (cache.tag == tag && !gshInCount)
+    if (idx != -1 && cache.tag == tag && !gshInCount)
         return gpuRender.submitVertex(cache.vtx);
 
     // Run the vertex shader

@@ -49,14 +49,15 @@ struct SoftLight {
 };
 
 struct CombParam {
-    SoftColor *color;
-    CombOper oper;
+    float *r, *g, *b, *a;
+    bool inverse;
 };
 
+class GpuRenderSoft;
 struct CombOpcode {
+    void (GpuRenderSoft::*func)(CombOpcode&);
     CombParam params[3];
-    CalcMode mode;
-    uint8_t id;
+    SoftColor *out;
 };
 
 class GpuRenderSoft: public GpuRender {
@@ -220,6 +221,28 @@ private:
     CombParam cacheParam(int i, int j);
     void cacheCombRgb(int i);
     void cacheCombA(int i);
+
+    template <bool inv0> void combRgbReplace(CombOpcode &op);
+    template <bool inv0, bool inv1> void combRgbMod(CombOpcode &op);
+    template <bool inv0, bool inv1> void combRgbAdd(CombOpcode &op);
+    template <bool inv0, bool inv1> void combRgbAdds(CombOpcode &op);
+    template <bool inv0, bool inv1, bool inv2> void combRgbInterp(CombOpcode &op);
+    template <bool inv0, bool inv1> void combRgbSub(CombOpcode &op);
+    template <bool inv0, bool inv1> void combRgbDot3(CombOpcode &op);
+    template <bool inv0, bool inv1, bool inv2> void combRgbMuladd(CombOpcode &op);
+    template <bool inv0, bool inv1, bool inv2> void combRgbAddmul(CombOpcode &op);
+    void combRgbUnk(CombOpcode &op);
+
+    template <bool inv0> void combAReplace(CombOpcode &op);
+    template <bool inv0, bool inv1> void combAMod(CombOpcode &op);
+    template <bool inv0, bool inv1> void combAAdd(CombOpcode &op);
+    template <bool inv0, bool inv1> void combAAdds(CombOpcode &op);
+    template <bool inv0, bool inv1, bool inv2> void combAInterp(CombOpcode &op);
+    template <bool inv0, bool inv1> void combASub(CombOpcode &op);
+    template <bool inv0, bool inv1> void combADot3(CombOpcode &op);
+    template <bool inv0, bool inv1, bool inv2> void combAMuladd(CombOpcode &op);
+    template <bool inv0, bool inv1, bool inv2> void combAAddmul(CombOpcode &op);
+    void combAUnk(CombOpcode &op);
 
     void drawPixel(SoftVertex &p);
     void drawTriangle(SoftVertex &a, SoftVertex &b, SoftVertex &c);

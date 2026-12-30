@@ -190,14 +190,14 @@ SoftColor &GpuRenderSoft::getRawTexel(int i, int32_t u, int32_t v) {
     if (u < 0 || v < 0) return texBorders[i];
 
     // Get an entry in the texel cache, and a tag adjusted for wraparound
-    TexelCache *cache = &texelCache[i][u & 0x7F][v & 0x7F];
+    TexelCache &cache = texelCache[i][v & 0x7F][u & 0x7F];
     uint32_t tag = texelTags[i] + (v >> 7) * 16 + (u >> 7);
     if (tag > maxTags[i]) maxTags[i] = tag;
 
     // Skip decoding the texel if already cached, or prepare to cache it
-    SoftColor &color = cache->texel;
-    if (cache->tag == tag) return color;
-    cache->tag = tag;
+    SoftColor &color = cache.texel;
+    if (cache.tag == tag) return color;
+    cache.tag = tag;
 
     // Convert the texture coordinates to a swizzled memory offset
     v = texHeights[i] - v - 1;
@@ -412,175 +412,40 @@ void GpuRenderSoft::updateCombine(SoftVertex &v) {
     if (paramMask & BIT(COMB_TEX2)) updateTexel(2, v.s2 / v.w, v.t2 / v.w);
     if (paramMask & (BIT(COMB_FRAG0) | BIT(COMB_FRAG1)))
         updateFrag(v.qx / v.w, v.qy / v.w, v.qz / v.w, v.qw / v.w, v.vx / v.w, v.vy / v.w, v.vz / v.w, v.z);
-    SoftColor c[3];
 
-    // Process the texture combiner opcode cache
-    for (int i = 0; i < combCache.size(); i++) {
-        CombOpcode &op = combCache[i];
-        if (op.id < 6) { // RGB
-            // Load parameter colors and apply RGB operand adjustments
-            for (int j = 0; j < paramCounts[op.mode]; j++) {
-                SoftColor &in = *op.params[j].color, &out = c[j];
-                switch (op.params[j].oper) {
-                    case OPER_SRC: out.r = in.r, out.g = in.g, out.b = in.b; continue;
-                    case OPER_1MSRC: out.r = 1.0f - in.r, out.g = 1.0f - in.g, out.b = 1.0f - in.b; continue;
-                    case OPER_SRCA: out.r = out.g = out.b = in.a; continue;
-                    case OPER_1MSRCA: out.r = out.g = out.b = 1.0f - in.a; continue;
-                    case OPER_SRCR: out.r = out.g = out.b = in.r; continue;
-                    case OPER_1MSRCR: out.r = out.g = out.b = 1.0f - in.r; continue;
-                    case OPER_SRCG: out.r = out.g = out.b = in.g; continue;
-                    case OPER_1MSRCG: out.r = out.g = out.b = 1.0f - in.g; continue;
-                    case OPER_SRCB: out.r = out.g = out.b = in.b; continue;
-                    case OPER_1MSRCB: out.r = out.g = out.b = 1.0f - in.b; continue;
-                }
-            }
-
-            // Calculate RGB values for a combiner using cached information
-            SoftColor &out = prevBuffer[op.id];
-            switch (op.mode) {
-            case MODE_REPLACE:
-                out.r = c[0].r;
-                out.g = c[0].g;
-                out.b = c[0].b;
-                break;
-            case MODE_MOD:
-                out.r = c[0].r * c[1].r;
-                out.g = c[0].g * c[1].g;
-                out.b = c[0].b * c[1].b;
-                break;
-            case MODE_ADD:
-                out.r = c[0].r + c[1].r;
-                out.g = c[0].g + c[1].g;
-                out.b = c[0].b + c[1].b;
-                break;
-            case MODE_ADDS:
-                out.r = c[0].r + c[1].r - 0.5f;
-                out.g = c[0].g + c[1].g - 0.5f;
-                out.b = c[0].b + c[1].b - 0.5f;
-                break;
-            case MODE_INTERP:
-                out.r = c[0].r * c[2].r + c[1].r * (1.0f - c[2].r);
-                out.g = c[0].g * c[2].g + c[1].g * (1.0f - c[2].g);
-                out.b = c[0].b * c[2].b + c[1].b * (1.0f - c[2].b);
-                break;
-            case MODE_SUB:
-                out.r = c[0].r - c[1].r;
-                out.g = c[0].g - c[1].g;
-                out.b = c[0].b - c[1].b;
-                break;
-            case MODE_DOT3:
-            case MODE_DOT3A:
-                out.r = out.g = out.b = 4.0f * ((c[0].r - 0.5f) * (c[1].r - 0.5f) +
-                    (c[0].g - 0.5f) * (c[1].g - 0.5f) + (c[0].b - 0.5f) * (c[1].b - 0.5f));
-                break;
-            case MODE_MULADD:
-                out.r = (c[0].r * c[1].r) + c[2].r;
-                out.g = (c[0].g * c[1].g) + c[2].g;
-                out.b = (c[0].b * c[1].b) + c[2].b;
-                break;
-            case MODE_ADDMUL:
-                out.r = (c[0].r + c[1].r) * c[2].r;
-                out.g = (c[0].g + c[1].g) * c[2].g;
-                out.b = (c[0].b + c[1].b) * c[2].b;
-                break;
-            case MODE_UNK:
-                out.r = out.g = out.b = 1.0f;
-                break;
-            }
-
-            // Ensure final values are within range
-            out.r = std::min(1.0f, std::max(0.0f, out.r));
-            out.g = std::min(1.0f, std::max(0.0f, out.g));
-            out.b = std::min(1.0f, std::max(0.0f, out.b));
-        }
-        else { // Alpha
-            // Load parameter colors and apply alpha operand adjustments
-            for (int j = 0; j < paramCounts[op.mode]; j++) {
-                SoftColor &in = *op.params[j].color, &out = c[j];
-                switch (op.params[j].oper) {
-                    case OPER_SRCA: out.a = in.a; continue;
-                    case OPER_1MSRCA: out.a = 1.0f - in.a; continue;
-                    case OPER_SRCR: out.a = in.r; continue;
-                    case OPER_1MSRCR: out.a = 1.0f - in.r; continue;
-                    case OPER_SRCG: out.a = in.g; continue;
-                    case OPER_1MSRCG: out.a = 1.0f - in.g; continue;
-                    case OPER_SRCB: out.a = in.b; continue;
-                    case OPER_1MSRCB: out.a = 1.0f - in.b; continue;
-                }
-            }
-
-            // Calculate alpha values for a combiner using cached information
-            SoftColor &out = prevBuffer[op.id - 6];
-            switch (op.mode) {
-            case MODE_REPLACE:
-                out.a = c[0].a;
-                break;
-            case MODE_MOD:
-                out.a = c[0].a * c[1].a;
-                break;
-            case MODE_ADD:
-                out.a = c[0].a + c[1].a;
-                break;
-            case MODE_ADDS:
-                out.a = c[0].a + c[1].a - 0.5f;
-                break;
-            case MODE_INTERP:
-                out.a = c[0].a * c[2].a + c[1].a * (1.0f - c[2].a);
-                break;
-            case MODE_SUB:
-                out.a = c[0].a - c[1].a;
-                break;
-            case MODE_DOT3A:
-                out.a = 4.0f * ((c[0].r - 0.5f) * (c[1].r - 0.5f) + (c[0].g -
-                    0.5f) * (c[1].g - 0.5f) + (c[0].b - 0.5f) * (c[1].b - 0.5f));
-                break;
-            case MODE_MULADD:
-                out.a = (c[0].a * c[1].a) + c[2].a;
-                break;
-            case MODE_ADDMUL:
-                out.a = (c[0].a + c[1].a) * c[2].a;
-                break;
-            case MODE_DOT3:
-            case MODE_UNK:
-                out.a = 1.0f;
-                break;
-            }
-
-            // Ensure final values are within range
-            out.a = std::min(1.0f, std::max(0.0f, out.a));
-        }
-    }
+    // Execute the cached texture combiner opcode list
+    for (int i = 0; i < combCache.size(); i++)
+        (this->*combCache[i].func)(combCache[i]);
 }
 
 CombParam GpuRenderSoft::cacheParam(int i, int j) {
-    // Cache a combiner parameter's operation and mark the source as used
-    CombParam param;
-    param.oper = combOpers[i][j];
+    // Mark a combiner parameter source so it will update
     paramMask |= BIT(combSrcs[i][j]);
+    SoftColor *color;
 
-    // Cache a combiner parameter's color source
+    // Get a pointer to the parameter source's color
     switch (combSrcs[i][j]) {
-        case COMB_PRIM: param.color = &primColor; return param;
-        case COMB_TEX0: param.color = &texColors[0]; return param;
-        case COMB_TEX1: param.color = &texColors[1]; return param;
-        case COMB_TEX2: param.color = &texColors[2]; return param;
-        case COMB_CONST: param.color = &combColors[i]; return param;
-        case COMB_FRAG0: param.color = &fragColors[0]; return param;
-        case COMB_FRAG1: param.color = &fragColors[1]; return param;
-        case COMB_TEX3: param.color = &oneColor; return param;
-        case COMB_UNK: param.color = &zeroColor; return param;
+        case COMB_PRIM: color = &primColor; break;
+        case COMB_TEX0: color = &texColors[0]; break;
+        case COMB_TEX1: color = &texColors[1]; break;
+        case COMB_TEX2: color = &texColors[2]; break;
+        case COMB_CONST: color = &combColors[i]; break;
+        case COMB_FRAG0: color = &fragColors[0]; break;
+        case COMB_FRAG1: color = &fragColors[1]; break;
+        case COMB_TEX3: color = &oneColor; break;
+        default: color = &zeroColor; break;
 
     case COMB_PREV:
         // Read zeros if there's no previous combiner
         if (i == 0) {
-            param.color = &zeroColor;
-            return param;
+            color = &zeroColor;
+            break;
         }
 
         // Cache the previous RGB or alpha combiner and have it computed first
         ((combOpers[i][j] & ~0x1) != OPER_SRCA) ? cacheCombRgb(i - 1) : cacheCombA(i - 1);
-        param.color = &prevBuffer[i - 1];
-        return param;
+        color = &prevBuffer[i - 1];
+        break;
 
     case COMB_PRVBUF:
         if ((combOpers[i][j] & ~0x1) != OPER_SRCA) { // RGB
@@ -590,13 +455,13 @@ CombParam GpuRenderSoft::cacheParam(int i, int j) {
 
             // Read the buffer color if nothing replaced it
             if (idx < 0) {
-                param.color = &combBufColor;
-                return param;
+                color = &combBufColor;
+                break;
             }
 
             // Cache the buffered combiner and have it computed first
             cacheCombRgb(idx);
-            param.color = &prevBuffer[idx];
+            color = &prevBuffer[idx];
         }
         else { // Alpha
             // Check which alpha combiner should be buffered at this stage
@@ -605,44 +470,367 @@ CombParam GpuRenderSoft::cacheParam(int i, int j) {
 
             // Read the buffer color if nothing replaced it
             if (idx < 0) {
-                param.color = &combBufColor;
-                return param;
+                color = &combBufColor;
+                break;
             }
 
             // Cache the buffered combiner and have it computed first
             cacheCombA(idx);
-            param.color = &prevBuffer[idx];
+            color = &prevBuffer[idx];
         }
+        break;
+    }
+
+    // Cache the parameter's components based on operand type
+    CombParam param;
+    switch (CombOper oper = combOpers[i][j]) {
+    default:
+        param.r = &color->r, param.g = &color->g, param.b = &color->b, param.a = &color->a;
+        param.inverse = (oper == OPER_1MSRC);
+        return param;
+    case OPER_SRCA: case OPER_1MSRCA:
+        param.r = param.g = param.b = param.a = &color->a;
+        param.inverse = (oper == OPER_1MSRCA);
+        return param;
+    case OPER_SRCR: case OPER_1MSRCR:
+        param.r = param.g = param.b = param.a = &color->r;
+        param.inverse = (oper == OPER_1MSRCR);
+        return param;
+    case OPER_SRCG: case OPER_1MSRCG:
+        param.r = param.g = param.b = param.a = &color->g;
+        param.inverse = (oper == OPER_1MSRCG);
+        return param;
+    case OPER_SRCB: case OPER_1MSRCB:
+        param.r = param.g = param.b = param.a = &color->b;
+        param.inverse = (oper == OPER_1MSRCB);
         return param;
     }
 }
 
 void GpuRenderSoft::cacheCombRgb(int i) {
-    // Cache an RGB combiner's parameters if not already done
+    // Do nothing if an RGB combiner is already cached
     if (combMask & BIT(i)) return;
     CombOpcode opcode;
-    for (int j = 0; j < paramCounts[combModes[i][0]]; j++)
+
+    // Cache the RGB combiner's parameters and build a function index
+    int funcIdx = 0;
+    for (int j = 0; j < paramCounts[combModes[i][0]]; j++) {
         opcode.params[j] = cacheParam(i, j);
+        funcIdx |= opcode.params[j].inverse << j;
+    }
+
+    // Define function tables for each RGB combiner mode
+    static void (GpuRenderSoft::*replaceFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbReplace<false>, &GpuRenderSoft::combRgbReplace<true>
+    };
+    static void (GpuRenderSoft::*modFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbMod<false, false>, &GpuRenderSoft::combRgbMod<true, false>,
+        &GpuRenderSoft::combRgbMod<false, true>, &GpuRenderSoft::combRgbMod<true, true>
+    };
+    static void (GpuRenderSoft::*addFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbAdd<false, false>, &GpuRenderSoft::combRgbAdd<true, false>,
+        &GpuRenderSoft::combRgbAdd<false, true>, &GpuRenderSoft::combRgbAdd<true, true>
+    };
+    static void (GpuRenderSoft::*addsFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbAdds<false, false>, &GpuRenderSoft::combRgbAdds<true, false>,
+        &GpuRenderSoft::combRgbAdds<false, true>, &GpuRenderSoft::combRgbAdds<true, true>
+    };
+    static void (GpuRenderSoft::*interpFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbInterp<false, false, false>, &GpuRenderSoft::combRgbInterp<true, false, false>,
+        &GpuRenderSoft::combRgbInterp<false, true, false>, &GpuRenderSoft::combRgbInterp<true, true, false>,
+        &GpuRenderSoft::combRgbInterp<false, false, true>, &GpuRenderSoft::combRgbInterp<true, false, true>,
+        &GpuRenderSoft::combRgbInterp<false, true, true>, &GpuRenderSoft::combRgbInterp<true, true, true>
+    };
+    static void (GpuRenderSoft::*subFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbSub<false, false>, &GpuRenderSoft::combRgbSub<true, false>,
+        &GpuRenderSoft::combRgbSub<false, true>, &GpuRenderSoft::combRgbSub<true, true>
+    };
+    static void (GpuRenderSoft::*dot3Funcs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbDot3<false, false>, &GpuRenderSoft::combRgbDot3<true, false>,
+        &GpuRenderSoft::combRgbDot3<false, true>, &GpuRenderSoft::combRgbDot3<true, true>
+    };
+    static void (GpuRenderSoft::*muladdFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbMuladd<false, false, false>, &GpuRenderSoft::combRgbMuladd<true, false, false>,
+        &GpuRenderSoft::combRgbMuladd<false, true, false>, &GpuRenderSoft::combRgbMuladd<true, true, false>,
+        &GpuRenderSoft::combRgbMuladd<false, false, true>, &GpuRenderSoft::combRgbMuladd<true, false, true>,
+        &GpuRenderSoft::combRgbMuladd<false, true, true>, &GpuRenderSoft::combRgbMuladd<true, true, true>
+    };
+    static void (GpuRenderSoft::*addmulFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combRgbAddmul<false, false, false>, &GpuRenderSoft::combRgbAddmul<true, false, false>,
+        &GpuRenderSoft::combRgbAddmul<false, true, false>, &GpuRenderSoft::combRgbAddmul<true, true, false>,
+        &GpuRenderSoft::combRgbAddmul<false, false, true>, &GpuRenderSoft::combRgbAddmul<true, false, true>,
+        &GpuRenderSoft::combRgbAddmul<false, true, true>, &GpuRenderSoft::combRgbAddmul<true, true, true>
+    };
+
+    // Cache an opcode function pointer for the RGB combiner
+    switch (combModes[i][0]) {
+        case MODE_REPLACE: opcode.func = replaceFuncs[funcIdx]; break;
+        case MODE_MOD: opcode.func = modFuncs[funcIdx]; break;
+        case MODE_ADD: opcode.func = addFuncs[funcIdx]; break;
+        case MODE_ADDS: opcode.func = addsFuncs[funcIdx]; break;
+        case MODE_INTERP: opcode.func = interpFuncs[funcIdx]; break;
+        case MODE_SUB: opcode.func = subFuncs[funcIdx]; break;
+        case MODE_DOT3: case MODE_DOT3A: opcode.func = dot3Funcs[funcIdx]; break;
+        case MODE_MULADD: opcode.func = muladdFuncs[funcIdx]; break;
+        case MODE_ADDMUL: opcode.func = addmulFuncs[funcIdx]; break;
+        default: opcode.func = &GpuRenderSoft::combRgbUnk; break;
+    }
 
     // Add the combiner to the opcode list and mark it as done
-    opcode.mode = combModes[i][0];
-    opcode.id = i;
+    opcode.out = &prevBuffer[i];
     combCache.push_back(opcode);
     combMask |= BIT(i);
 }
 
 void GpuRenderSoft::cacheCombA(int i) {
-    // Cache an alpha combiner's parameters if not already done
+    // Do nothing if an alpha combiner is already cached
     if (combMask & BIT(i + 8)) return;
     CombOpcode opcode;
-    for (int j = 0; j < paramCounts[combModes[i][1]]; j++)
+
+    // Cache the alpha combiner's parameters and build a function index
+    int funcId = 0;
+    for (int j = 0; j < paramCounts[combModes[i][1]]; j++) {
         opcode.params[j] = cacheParam(i, j + 3);
+        funcId |= opcode.params[j].inverse << j;
+    }
+
+    // Define function tables for each alpha combiner mode
+    static void (GpuRenderSoft::*replaceFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combAReplace<false>, &GpuRenderSoft::combAReplace<true>
+    };
+    static void (GpuRenderSoft::*modFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combAMod<false, false>, &GpuRenderSoft::combAMod<true, false>,
+        &GpuRenderSoft::combAMod<false, true>, &GpuRenderSoft::combAMod<true, true>
+    };
+    static void (GpuRenderSoft::*addFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combAAdd<false, false>, &GpuRenderSoft::combAAdd<true, false>,
+        &GpuRenderSoft::combAAdd<false, true>, &GpuRenderSoft::combAAdd<true, true>
+    };
+    static void (GpuRenderSoft::*addsFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combAAdds<false, false>, &GpuRenderSoft::combAAdds<true, false>,
+        &GpuRenderSoft::combAAdds<false, true>, &GpuRenderSoft::combAAdds<true, true>
+    };
+    static void (GpuRenderSoft::*interpFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combAInterp<false, false, false>, &GpuRenderSoft::combAInterp<true, false, false>,
+        &GpuRenderSoft::combAInterp<false, true, false>, &GpuRenderSoft::combAInterp<true, true, false>,
+        &GpuRenderSoft::combAInterp<false, false, true>, &GpuRenderSoft::combAInterp<true, false, true>,
+        &GpuRenderSoft::combAInterp<false, true, true>, &GpuRenderSoft::combAInterp<true, true, true>
+    };
+    static void (GpuRenderSoft::*subFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combASub<false, false>, &GpuRenderSoft::combASub<true, false>,
+        &GpuRenderSoft::combASub<false, true>, &GpuRenderSoft::combASub<true, true>
+    };
+    static void (GpuRenderSoft::*dot3Funcs[])(CombOpcode&) = {
+        &GpuRenderSoft::combADot3<false, false>, &GpuRenderSoft::combADot3<true, false>,
+        &GpuRenderSoft::combADot3<false, true>, &GpuRenderSoft::combADot3<true, true>
+    };
+    static void (GpuRenderSoft::*muladdFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combAMuladd<false, false, false>, &GpuRenderSoft::combAMuladd<true, false, false>,
+        &GpuRenderSoft::combAMuladd<false, true, false>, &GpuRenderSoft::combAMuladd<true, true, false>,
+        &GpuRenderSoft::combAMuladd<false, false, true>, &GpuRenderSoft::combAMuladd<true, false, true>,
+        &GpuRenderSoft::combAMuladd<false, true, true>, &GpuRenderSoft::combAMuladd<true, true, true>
+    };
+    static void (GpuRenderSoft::*addmulFuncs[])(CombOpcode&) = {
+        &GpuRenderSoft::combAAddmul<false, false, false>, &GpuRenderSoft::combAAddmul<true, false, false>,
+        &GpuRenderSoft::combAAddmul<false, true, false>, &GpuRenderSoft::combAAddmul<true, true, false>,
+        &GpuRenderSoft::combAAddmul<false, false, true>, &GpuRenderSoft::combAAddmul<true, false, true>,
+        &GpuRenderSoft::combAAddmul<false, true, true>, &GpuRenderSoft::combAAddmul<true, true, true>
+    };
+
+    // Cache an opcode function pointer for the alpha combiner
+    switch (combModes[i][1]) {
+        case MODE_REPLACE: opcode.func = replaceFuncs[funcId]; break;
+        case MODE_MOD: opcode.func = modFuncs[funcId]; break;
+        case MODE_ADD: opcode.func = addFuncs[funcId]; break;
+        case MODE_ADDS: opcode.func = addsFuncs[funcId]; break;
+        case MODE_INTERP: opcode.func = interpFuncs[funcId]; break;
+        case MODE_SUB: opcode.func = subFuncs[funcId]; break;
+        case MODE_DOT3A: opcode.func = dot3Funcs[funcId]; break;
+        case MODE_MULADD: opcode.func = muladdFuncs[funcId]; break;
+        case MODE_ADDMUL: opcode.func = addmulFuncs[funcId]; break;
+        default: opcode.func = &GpuRenderSoft::combAUnk; break;
+    }
 
     // Add the combiner to the opcode list and mark it as done
-    opcode.mode = combModes[i][1];
-    opcode.id = (i + 6);
+    opcode.out = &prevBuffer[i];
     combCache.push_back(opcode);
     combMask |= BIT(i + 8);
+}
+
+template <bool inv0> void GpuRenderSoft::combRgbReplace(CombOpcode &op) {
+    // Perform an RGB combiner replace operation, assuming it stays within range
+    CombParam &p0 = op.params[0];
+    op.out->r = inv0 ? 1.0f - *p0.r : *p0.r;
+    op.out->g = inv0 ? 1.0f - *p0.g : *p0.g;
+    op.out->b = inv0 ? 1.0f - *p0.b : *p0.b;
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combRgbMod(CombOpcode &op) {
+    // Perform an RGB combiner modulate operation, assuming it stays within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    op.out->r = r0 * r1;
+    op.out->g = g0 * g1;
+    op.out->b = b0 * b1;
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combRgbAdd(CombOpcode &op) {
+    // Perform an RGB combiner add operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    op.out->r = std::min(1.0f, std::max(0.0f, r0 + r1));
+    op.out->g = std::min(1.0f, std::max(0.0f, g0 + g1));
+    op.out->b = std::min(1.0f, std::max(0.0f, b0 + b1));
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combRgbAdds(CombOpcode &op) {
+    // Perform an RGB combiner signed add operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    op.out->r = std::min(1.0f, std::max(0.0f, r0 + r1 - 0.5f));
+    op.out->g = std::min(1.0f, std::max(0.0f, g0 + g1 - 0.5f));
+    op.out->b = std::min(1.0f, std::max(0.0f, b0 + b1 - 0.5f));
+}
+
+template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combRgbInterp(CombOpcode &op) {
+    // Perform an RGB combiner interpolate operation, assuming it stays within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    float r2 = inv2 ? 1.0f - *p2.r : *p2.r, g2 = inv2 ? 1.0f - *p2.g : *p2.g, b2 = inv2 ? 1.0f - *p2.b : *p2.b;
+    op.out->r = r0 * r2 + r1 * (1.0f - r2);
+    op.out->g = g0 * g2 + g1 * (1.0f - g2);
+    op.out->b = b0 * b2 + b1 * (1.0f - b2);
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combRgbSub(CombOpcode &op) {
+    // Perform an RGB combiner subtract operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    op.out->r = std::min(1.0f, std::max(0.0f, r0 - r1));
+    op.out->g = std::min(1.0f, std::max(0.0f, g0 - g1));
+    op.out->b = std::min(1.0f, std::max(0.0f, b0 - b1));
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combRgbDot3(CombOpcode &op) {
+    // Perform an RGB combiner dot-3 operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    op.out->r = op.out->g = op.out->b = std::min(1.0f, std::max(0.0f, 4.0f * ((r0 - 0.5f)
+        * (r1 - 0.5f) + (g0 - 0.5f) * (g1 - 0.5f) + (b0 - 0.5f) * (b1 - 0.5f))));
+}
+
+template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combRgbMuladd(CombOpcode &op) {
+    // Perform an RGB combiner multiply-add operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    float r2 = inv2 ? 1.0f - *p2.r : *p2.r, g2 = inv2 ? 1.0f - *p2.g : *p2.g, b2 = inv2 ? 1.0f - *p2.b : *p2.b;
+    op.out->r = std::min(1.0f, std::max(0.0f, (r0 * r1) + r2));
+    op.out->g = std::min(1.0f, std::max(0.0f, (g0 * g1) + g2));
+    op.out->b = std::min(1.0f, std::max(0.0f, (b0 * b1) + b2));
+}
+
+template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combRgbAddmul(CombOpcode &op) {
+    // Perform an RGB combiner add-multiply operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    float r2 = inv2 ? 1.0f - *p2.r : *p2.r, g2 = inv2 ? 1.0f - *p2.g : *p2.g, b2 = inv2 ? 1.0f - *p2.b : *p2.b;
+    op.out->r = std::min(1.0f, std::max(0.0f, (r0 + r1) * r2));
+    op.out->g = std::min(1.0f, std::max(0.0f, (g0 + g1) * g2));
+    op.out->b = std::min(1.0f, std::max(0.0f, (b0 + b1) * b2));
+}
+
+void GpuRenderSoft::combRgbUnk(CombOpcode &op) {
+    // Stub invalid RGB combiner operations
+    op.out->r = 1.0f;
+    op.out->g = 1.0f;
+    op.out->b = 1.0f;
+}
+
+template <bool inv0> void GpuRenderSoft::combAReplace(CombOpcode &op) {
+    // Perform an alpha combiner replace operation, assuming it stays within range
+    CombParam &p0 = op.params[0];
+    op.out->a = inv0 ? 1.0f - *p0.a : *p0.a;
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combAMod(CombOpcode &op) {
+    // Perform an alpha combiner modulate operation, assuming it stays within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
+    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
+    op.out->a = a0 * a1;
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combAAdd(CombOpcode &op) {
+    // Perform an alpha combiner add operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
+    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
+    op.out->a = std::min(1.0f, std::max(0.0f, a0 + a1));
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combAAdds(CombOpcode &op) {
+    // Perform an alpha combiner signed add operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
+    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
+    op.out->a = std::min(1.0f, std::max(0.0f, a0 + a1 - 0.5f));
+}
+
+template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combAInterp(CombOpcode &op) {
+    // Perform an alpha combiner interpolate operation, assuming it stays within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
+    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
+    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
+    float a2 = inv2 ? 1.0f - *p2.a : *p2.a;
+    op.out->a = a0 * a2 + a1 * (1.0f - a2);
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combASub(CombOpcode &op) {
+    // Perform an alpha combiner subtract operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
+    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
+    op.out->a = std::min(1.0f, std::max(0.0f, a0 - a1));
+}
+
+template <bool inv0, bool inv1> void GpuRenderSoft::combADot3(CombOpcode &op) {
+    // Perform an alpha combiner dot-3 operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1];
+    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
+    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
+    op.out->a = std::min(1.0f, std::max(0.0f, 4.0f * ((r0 - 0.5f) *
+        (r1 - 0.5f) + (g0 - 0.5f) * (g1 - 0.5f) + (b0 - 0.5f) * (b1 - 0.5f))));
+}
+
+template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combAMuladd(CombOpcode &op) {
+    // Perform an alpha combiner multiply-add operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
+    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
+    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
+    float a2 = inv2 ? 1.0f - *p2.a : *p2.a;
+    op.out->a = std::min(1.0f, std::max(0.0f, (a0 * a1) + a2));
+}
+
+template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combAAddmul(CombOpcode &op) {
+    // Perform an alpha combiner add-multiply operation, and clamp to stay within range
+    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
+    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
+    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
+    float a2 = inv2 ? 1.0f - *p2.a : *p2.a;
+    op.out->a = std::min(1.0f, std::max(0.0f, (a0 + a1) * a2));
+}
+
+void GpuRenderSoft::combAUnk(CombOpcode &op) {
+    // Stub invalid alpha combiner operations
+    op.out->a = 1.0f;
 }
 
 void GpuRenderSoft::drawPixel(SoftVertex &p) {

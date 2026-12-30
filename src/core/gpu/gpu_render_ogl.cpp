@@ -1025,7 +1025,7 @@ void GpuRenderOgl::updateFragShader() {
             case MODE_ADDS: fragCode += getSrc(i, 0) + ".a + " + getSrc(i, 1) + ".a - 0.5"; break;
             case MODE_INTERP: fragCode += "mix(" + getSrc(i, 1) + ".a, " + getSrc(i, 0) + ".a, " + getSrc(i, 2) + ".a)"; break;
             case MODE_SUB: fragCode += getSrc(i, 0) + ".a - " + getSrc(i, 1) + ".a"; break;
-            case MODE_DOT3A: fragCode += "dot3(" + getSrc(i, 0) + ".aaa, " + getSrc(i, 1) + ".aaa)"; break;
+            case MODE_DOT3A: fragCode += "dot3(" + getSrc(i, 0) + ".rgb, " + getSrc(i, 1) + ".rgb)"; break;
             case MODE_MULADD: fragCode += "(" + getSrc(i, 0) + ".a * " + getSrc(i, 1) + ".a) + " + getSrc(i, 2) + ".a"; break;
             case MODE_ADDMUL: fragCode += "(" + getSrc(i, 0) + ".a + " + getSrc(i, 1) + ".a) * " + getSrc(i, 2) + ".a"; break;
             default: fragCode += "1.0;\n"; break;
