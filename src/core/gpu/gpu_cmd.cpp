@@ -41,6 +41,8 @@ TEMPLATE3(void Gpu::writeCombMode, 0, uint32_t, uint32_t)
 TEMPLATE3(void Gpu::writeCombMode, 3, uint32_t, uint32_t)
 TEMPLATE3(void Gpu::writeCombColor, 0, uint32_t, uint32_t)
 TEMPLATE3(void Gpu::writeCombColor, 3, uint32_t, uint32_t)
+TEMPLATE3(void Gpu::writeCombScale, 0, uint32_t, uint32_t)
+TEMPLATE3(void Gpu::writeCombScale, 3, uint32_t, uint32_t)
 TEMPLATE4(void Gpu::writeLightSpec0, 0, uint32_t, uint32_t)
 TEMPLATE4(void Gpu::writeLightSpec0, 4, uint32_t, uint32_t)
 TEMPLATE4(void Gpu::writeLightSpec1, 0, uint32_t, uint32_t)
@@ -538,6 +540,13 @@ template <int i> void Gpu::writeCombColor(uint32_t mask, uint32_t value) {
     for (int j = 0; j < 4; j++)
         color[j] = float((gpuCombColor[i] >> (j * 8)) & 0xFF) / 0xFF;
     gpuRender->setCombColor(i, color);
+}
+
+template <int i> void Gpu::writeCombScale(uint32_t mask, uint32_t value) {
+    // Write to one of the texture combiner scale registers and update the renderer's state
+    mask &= 0x30003;
+    gpuCombScale[i] = (gpuCombScale[i] & ~mask) | (value & mask);
+    gpuRender->setCombScale(i, 1 << (gpuCombScale[i] & 0x3), 1 << (gpuCombScale[i] >> 16));
 }
 
 void Gpu::writeCombBufUpd(uint32_t mask, uint32_t value) {

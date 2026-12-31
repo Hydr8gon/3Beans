@@ -90,6 +90,7 @@ const char *GpuRenderOgl::fragBase = R"(
     uniform ivec3 combOpers[12];
     uniform ivec2 combModes[6];
     uniform vec4 combColors[6];
+    uniform vec2 combScales[6];
     uniform vec4 combBufColor;
     uniform int combBufMask;
     uniform int alphaFunc;
@@ -220,8 +221,8 @@ const char *GpuRenderOgl::fragBodyUber = R"(
     }
 
     void main() {
-        vec4 color;
         for (int i = 0; i < 12; i++) {
+            vec4 color;
             switch (combModes[i / 2][0]) {
                 case 0: color.rgb = getSrc(i, 0).rgb; break;
                 case 1: color.rgb = getSrc(i, 0).rgb * getSrc(i, 1).rgb; break;
@@ -229,8 +230,7 @@ const char *GpuRenderOgl::fragBodyUber = R"(
                 case 3: color.rgb = getSrc(i, 0).rgb + getSrc(i, 1).rgb - 0.5; break;
                 case 4: color.rgb = mix(getSrc(i, 1).rgb, getSrc(i, 0).rgb, getSrc(i, 2).rgb); break;
                 case 5: color.rgb = getSrc(i, 0).rgb - getSrc(i, 1).rgb; break;
-                case 6: color.rgb = vec3(dot3(getSrc(i, 0).rgb, getSrc(i, 1).rgb)); break;
-                case 7: color.rgb = vec3(dot3(getSrc(i, 0).rgb, getSrc(i, 1).rgb)); break;
+                case 6: case 7: color.rgb = vec3(dot3(getSrc(i, 0).rgb, getSrc(i, 1).rgb)); break;
                 case 8: color.rgb = (getSrc(i, 0).rgb * getSrc(i, 1).rgb) + getSrc(i, 2).rgb; break;
                 case 9: color.rgb = (getSrc(i, 0).rgb + getSrc(i, 1).rgb) * getSrc(i, 2).rgb; break;
                 default: color.rgb = vec3(0.0); break;
@@ -253,20 +253,20 @@ const char *GpuRenderOgl::fragBodyUber = R"(
                 if ((combBufMask & (0x01 << (i / 2 - 1))) != 0) prevBuffer.rgb = prevColor.rgb;
                 if ((combBufMask & (0x10 << (i / 2 - 1))) != 0) prevBuffer.a = prevColor.a;
             }
-            prevColor = color;
+            prevColor = clamp(color * vec4(vec3(combScales[i / 2][0]), combScales[i / 2][1]), 0.0, 1.0);
         }
 
         switch (alphaFunc) {
             case 0: discard;
             case 1: break;
-            case 2: if (color.a == alphaValue) break; discard;
-            case 3: if (color.a != alphaValue) break; discard;
-            case 4: if (color.a < alphaValue) break; discard;
-            case 5: if (color.a <= alphaValue) break; discard;
-            case 6: if (color.a > alphaValue) break; discard;
-            case 7: if (color.a >= alphaValue) break; discard;
+            case 2: if (prevColor.a == alphaValue) break; discard;
+            case 3: if (prevColor.a != alphaValue) break; discard;
+            case 4: if (prevColor.a < alphaValue) break; discard;
+            case 5: if (prevColor.a <= alphaValue) break; discard;
+            case 6: if (prevColor.a > alphaValue) break; discard;
+            case 7: if (prevColor.a >= alphaValue) break; discard;
         }
-        fragColor = color;
+        fragColor = prevColor;
     }
 )";
 
@@ -419,6 +419,7 @@ void GpuRenderOgl::setShader(GLint shader, bool frag) {
     combOpersLoc = glGetUniformLocation(program, "combOpers");
     combModesLoc = glGetUniformLocation(program, "combModes");
     combColorsLoc = glGetUniformLocation(program, "combColors");
+    combScalesLoc = glGetUniformLocation(program, "combScales");
     combBufColorLoc = glGetUniformLocation(program, "combBufColor");
     combBufMaskLoc = glGetUniformLocation(program, "combBufMask");
     alphaFuncLoc = glGetUniformLocation(program, "alphaFunc");
@@ -444,6 +445,7 @@ void GpuRenderOgl::setShader(GLint shader, bool frag) {
     glUniform3iv(combOpersLoc, 12, cd.combOpers[0]);
     glUniform2iv(combModesLoc, 6, cd.combModes[0]);
     glUniform4fv(combColorsLoc, 6, cd.combColors[0]);
+    glUniform2fv(combScalesLoc, 6, cd.combScales[0]);
     glUniform4fv(combBufColorLoc, 1, cd.combBufColor);
     glUniform1i(combBufMaskLoc, cd.combBufMask);
     glUniform1i(alphaFuncLoc, cd.alphaFunc);
@@ -1008,8 +1010,7 @@ void GpuRenderOgl::updateFragShader() {
             case MODE_ADDS: fragCode += getSrc(i, 0) + ".rgb + " + getSrc(i, 1) + ".rgb - 0.5"; break;
             case MODE_INTERP: fragCode += "mix(" + getSrc(i, 1) + ".rgb, " + getSrc(i, 0) + ".rgb, " + getSrc(i, 2) + ".rgb)"; break;
             case MODE_SUB: fragCode += getSrc(i, 0) + ".rgb - " + getSrc(i, 1) + ".rgb"; break;
-            case MODE_DOT3: fragCode += "vec3(dot3(" + getSrc(i, 0) + ".rgb, " + getSrc(i, 1) + ".rgb))"; break;
-            case MODE_DOT3A: fragCode += "vec3(dot3(" + getSrc(i, 0) + ".rgb, " + getSrc(i, 1) + ".rgb))"; break;
+            case MODE_DOT3: case MODE_DOT3A: fragCode += "vec3(dot3(" + getSrc(i, 0) + ".rgb, " + getSrc(i, 1) + ".rgb))"; break;
             case MODE_MULADD: fragCode += "(" + getSrc(i, 0) + ".rgb * " + getSrc(i, 1) + ".rgb) + " + getSrc(i, 2) + ".rgb"; break;
             case MODE_ADDMUL: fragCode += "(" + getSrc(i, 0) + ".rgb + " + getSrc(i, 1) + ".rgb) * " + getSrc(i, 2) + ".rgb"; break;
             default: fragCode += "vec3(0.0)"; break;
@@ -1037,26 +1038,27 @@ void GpuRenderOgl::updateFragShader() {
             if (cd.combBufMask & (0x01 << (i / 2 - 1))) fragCode += "prevBuffer.rgb = prevColor.rgb;\n";
             if (cd.combBufMask & (0x10 << (i / 2 - 1))) fragCode += "prevBuffer.a = prevColor.a;\n";
         }
-        fragCode += "prevColor = color;\n";
+        fragCode += "prevColor = clamp(color * vec4(vec3(" + std::to_string(cd.combScales[i / 2][0])
+            + "), " + std::to_string(cd.combScales[i / 2][1]) + "), 0.0, 1.0);\n";
     }
 
     // Emit code for alpha testing
     switch (cd.alphaFunc) {
         case TEST_NV: fragCode += "discard;\n"; break;
         case TEST_AL: break;
-        case TEST_EQ: fragCode += "if (color.a != " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
-        case TEST_NE: fragCode += "if (color.a == " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
-        case TEST_LT: fragCode += "if (color.a >= " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
-        case TEST_LE: fragCode += "if (color.a > " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
-        case TEST_GT: fragCode += "if (color.a <= " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
-        case TEST_GE: fragCode += "if (color.a < " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
+        case TEST_EQ: fragCode += "if (prevColor.a != " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
+        case TEST_NE: fragCode += "if (prevColor.a == " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
+        case TEST_LT: fragCode += "if (prevColor.a >= " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
+        case TEST_LE: fragCode += "if (prevColor.a > " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
+        case TEST_GT: fragCode += "if (prevColor.a <= " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
+        case TEST_GE: fragCode += "if (prevColor.a < " + std::to_string(cd.alphaValue) + ") discard;\n"; break;
     }
 
     // Finish the main function and prepend fragment base code
     if (useLights) fragCode = "updateFrag();\n" + fragCode;
     fragCode = "void main() {\n" + fragCode;
     fragCode = fragBase + fragCode;
-    fragCode += "fragColor = color;\n";
+    fragCode += "fragColor = prevColor;\n";
     fragCode += "}\n";
 
     // Cache and use the new fragment shader
@@ -1179,6 +1181,15 @@ void GpuRenderOgl::setCombColor(int i, float *color) {
     for (int j = 0; j < 4; j++)
         cd.combColors[i][j] = color[j];
     glUniform4fv(combColorsLoc + i, 1, cd.combColors[i]);
+    fragDirty = true;
+}
+
+void GpuRenderOgl::setCombScale(int i, float rgbScale, float aScale) {
+    // Update one of the texture combiner scale uniforms
+    flushVertices();
+    cd.combScales[i][0] = rgbScale;
+    cd.combScales[i][1] = aScale;
+    glUniform2fv(combScalesLoc + i, 1, cd.combScales[i]);
     fragDirty = true;
 }
 

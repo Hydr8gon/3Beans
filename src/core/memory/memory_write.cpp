@@ -760,27 +760,33 @@ template <typename T> void Memory::ioWrite(CpuId id, uint32_t address, T value) 
                 DEF_IO32(0x10401304, core.gpu.writeCombOper<0>(IO_PARAMS)) // GPU_COMB0_OPER
                 DEF_IO32(0x10401308, core.gpu.writeCombMode<0>(IO_PARAMS)) // GPU_COMB0_MODE
                 DEF_IO32(0x1040130C, core.gpu.writeCombColor<0>(IO_PARAMS)) // GPU_COMB0_COLOR
+                DEF_IO32(0x10401310, core.gpu.writeCombScale<0>(IO_PARAMS)) // GPU_COMB0_SCALE
                 DEF_IO32(0x10401320, core.gpu.writeCombSrc<1>(IO_PARAMS)) // GPU_COMB1_SRC
                 DEF_IO32(0x10401324, core.gpu.writeCombOper<1>(IO_PARAMS)) // GPU_COMB1_OPER
                 DEF_IO32(0x10401328, core.gpu.writeCombMode<1>(IO_PARAMS)) // GPU_COMB1_MODE
                 DEF_IO32(0x1040132C, core.gpu.writeCombColor<1>(IO_PARAMS)) // GPU_COMB1_COLOR
+                DEF_IO32(0x10401330, core.gpu.writeCombScale<1>(IO_PARAMS)) // GPU_COMB1_SCALE
                 DEF_IO32(0x10401340, core.gpu.writeCombSrc<2>(IO_PARAMS)) // GPU_COMB2_SRC
                 DEF_IO32(0x10401344, core.gpu.writeCombOper<2>(IO_PARAMS)) // GPU_COMB2_OPER
                 DEF_IO32(0x10401348, core.gpu.writeCombMode<2>(IO_PARAMS)) // GPU_COMB2_MODE
                 DEF_IO32(0x1040134C, core.gpu.writeCombColor<2>(IO_PARAMS)) // GPU_COMB2_COLOR
+                DEF_IO32(0x10401350, core.gpu.writeCombScale<2>(IO_PARAMS)) // GPU_COMB2_SCALE
                 DEF_IO32(0x10401360, core.gpu.writeCombSrc<3>(IO_PARAMS)) // GPU_COMB3_SRC
                 DEF_IO32(0x10401364, core.gpu.writeCombOper<3>(IO_PARAMS)) // GPU_COMB3_OPER
                 DEF_IO32(0x10401368, core.gpu.writeCombMode<3>(IO_PARAMS)) // GPU_COMB3_MODE
                 DEF_IO32(0x1040136C, core.gpu.writeCombColor<3>(IO_PARAMS)) // GPU_COMB3_COLOR
+                DEF_IO32(0x10401370, core.gpu.writeCombScale<3>(IO_PARAMS)) // GPU_COMB3_SCALE
                 DEF_IO32(0x10401380, core.gpu.writeCombBufUpd(IO_PARAMS)) // GPU_COMB_BUF_UPD
                 DEF_IO32(0x104013C0, core.gpu.writeCombSrc<4>(IO_PARAMS)) // GPU_COMB4_SRC
                 DEF_IO32(0x104013C4, core.gpu.writeCombOper<4>(IO_PARAMS)) // GPU_COMB4_OPER
                 DEF_IO32(0x104013C8, core.gpu.writeCombMode<4>(IO_PARAMS)) // GPU_COMB4_MODE
                 DEF_IO32(0x104013CC, core.gpu.writeCombColor<4>(IO_PARAMS)) // GPU_COMB4_COLOR
+                DEF_IO32(0x104013D0, core.gpu.writeCombScale<4>(IO_PARAMS)) // GPU_COMB4_SCALE
                 DEF_IO32(0x104013E0, core.gpu.writeCombSrc<5>(IO_PARAMS)) // GPU_COMB5_SRC
                 DEF_IO32(0x104013E4, core.gpu.writeCombOper<5>(IO_PARAMS)) // GPU_COMB5_OPER
                 DEF_IO32(0x104013E8, core.gpu.writeCombMode<5>(IO_PARAMS)) // GPU_COMB5_MODE
                 DEF_IO32(0x104013EC, core.gpu.writeCombColor<5>(IO_PARAMS)) // GPU_COMB5_COLOR
+                DEF_IO32(0x104013F0, core.gpu.writeCombScale<5>(IO_PARAMS)) // GPU_COMB5_SCALE
                 DEF_IO32(0x104013F4, core.gpu.writeCombBufCol(IO_PARAMS)) // GPU_COMB_BUF_COL
                 DEF_IO32(0x10401404, core.gpu.writeBlendFunc(IO_PARAMS)) // GPU_BLEND_FUNC
                 DEF_IO32(0x1040140C, core.gpu.writeBlendColor(IO_PARAMS)) // GPU_BLEND_COLOR

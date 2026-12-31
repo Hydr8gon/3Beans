@@ -71,6 +71,7 @@ void Gpu::reset() {
     memset(gpuCombOper, 0, sizeof(gpuCombOper));
     memset(gpuCombMode, 0, sizeof(gpuCombMode));
     memset(gpuCombColor, 0, sizeof(gpuCombColor));
+    memset(gpuCombScale, 0, sizeof(gpuCombScale));
     memset(gpuLightSpec0, 0, sizeof(gpuLightSpec0));
     memset(gpuLightSpec1, 0, sizeof(gpuLightSpec1));
     memset(gpuLightDiff, 0, sizeof(gpuLightDiff));
@@ -216,6 +217,12 @@ void Gpu::syncRender(bool end) {
     writeCombColor<3>(0xFFFFFFFF, gpuCombColor[3]);
     writeCombColor<4>(0xFFFFFFFF, gpuCombColor[4]);
     writeCombColor<5>(0xFFFFFFFF, gpuCombColor[5]);
+    writeCombScale<0>(0xFFFFFFFF, gpuCombScale[0]);
+    writeCombScale<1>(0xFFFFFFFF, gpuCombScale[1]);
+    writeCombScale<2>(0xFFFFFFFF, gpuCombScale[2]);
+    writeCombScale<3>(0xFFFFFFFF, gpuCombScale[3]);
+    writeCombScale<4>(0xFFFFFFFF, gpuCombScale[4]);
+    writeCombScale<5>(0xFFFFFFFF, gpuCombScale[5]);
     writeCombBufUpd(0xFFFFFFFF, gpuCombBufUpd);
     writeCombBufCol(0xFFFFFFFF, gpuCombBufCol);
     writeBlendFunc(0xFFFFFFFF, gpuBlendFunc);

@@ -70,21 +70,21 @@ void (Gpu::*Gpu::cmdWrites[])(uint32_t, uint32_t) {
     &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0B8-0x0BB
     &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0BC-0x0BF
     &Gpu::writeCombSrc<0>, &Gpu::writeCombOper<0>, &Gpu::writeCombMode<0>, &Gpu::writeCombColor<0>, // 0x0C0-0x0C3
-    &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0C4-0x0C7
+    &Gpu::writeCombScale<0>, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0C4-0x0C7
     &Gpu::writeCombSrc<1>, &Gpu::writeCombOper<1>, &Gpu::writeCombMode<1>, &Gpu::writeCombColor<1>, // 0x0C8-0x0CB
-    &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0CC-0x0CF
+    &Gpu::writeCombScale<1>, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0CC-0x0CF
     &Gpu::writeCombSrc<2>, &Gpu::writeCombOper<2>, &Gpu::writeCombMode<2>, &Gpu::writeCombColor<2>, // 0x0D0-0x0D3
-    &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0D4-0x0D7
+    &Gpu::writeCombScale<2>, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0D4-0x0D7
     &Gpu::writeCombSrc<3>, &Gpu::writeCombOper<3>, &Gpu::writeCombMode<3>, &Gpu::writeCombColor<3>, // 0x0D8-0x0DB
-    &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0DC-0x0DF
+    &Gpu::writeCombScale<3>, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0DC-0x0DF
     &Gpu::writeCombBufUpd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0E0-0x0E3
     &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0E4-0x0E7
     &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0E8-0x0EB
     &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0EC-0x0EF
     &Gpu::writeCombSrc<4>, &Gpu::writeCombOper<4>, &Gpu::writeCombMode<4>, &Gpu::writeCombColor<4>, // 0x0F0-0x0F3
-    &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0F4-0x0F7
+    &Gpu::writeCombScale<4>, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0F4-0x0F7
     &Gpu::writeCombSrc<5>, &Gpu::writeCombOper<5>, &Gpu::writeCombMode<5>, &Gpu::writeCombColor<5>, // 0x0F8-0x0FB
-    &Gpu::writeUnkCmd, &Gpu::writeCombBufCol, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0FC-0x0FF
+    &Gpu::writeCombScale<5>, &Gpu::writeCombBufCol, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x0FC-0x0FF
     &Gpu::writeUnkCmd, &Gpu::writeBlendFunc, &Gpu::writeUnkCmd, &Gpu::writeBlendColor, // 0x100-0x103
     &Gpu::writeAlphaTest, &Gpu::writeStencilTest, &Gpu::writeStencilOp, &Gpu::writeDepcolMask, // 0x104-0x107
     &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, &Gpu::writeUnkCmd, // 0x108-0x10B

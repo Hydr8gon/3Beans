@@ -44,6 +44,7 @@ public:
     virtual void setCombOpers(int i, CombOper *opers) = 0;
     virtual void setCombModes(int i, CalcMode *modes) = 0;
     virtual void setCombColor(int i, float *color) = 0;
+    virtual void setCombScale(int i, float rgbScale, float aScale) = 0;
     virtual void setCombBufColor(float *color) = 0;
     virtual void setCombBufMask(uint8_t mask) = 0;
     virtual void setBlendOpers(BlendOper *opers) = 0;

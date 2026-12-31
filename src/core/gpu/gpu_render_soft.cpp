@@ -578,6 +578,7 @@ void GpuRenderSoft::cacheCombRgb(int i) {
 
     // Add the combiner to the opcode list and mark it as done
     opcode.out = &prevBuffer[i];
+    opcode.scale = combScales[i][0];
     combCache.push_back(opcode);
     combMask |= BIT(i);
 }
@@ -653,98 +654,75 @@ void GpuRenderSoft::cacheCombA(int i) {
 
     // Add the combiner to the opcode list and mark it as done
     opcode.out = &prevBuffer[i];
+    opcode.scale = combScales[i][1];
     combCache.push_back(opcode);
     combMask |= BIT(i + 8);
 }
 
+// Define helper macros for combiner opcode functions
+#define SCALE_CLAMP(x) std::min(1.0f, std::max(0.0f, (x) * op.scale));
+#define PARAM(x, n) (inv##n ? 1.0f - *op.params[n].x : *op.params[n].x)
+
 template <bool inv0> void GpuRenderSoft::combRgbReplace(CombOpcode &op) {
-    // Perform an RGB combiner replace operation, assuming it stays within range
-    CombParam &p0 = op.params[0];
-    op.out->r = inv0 ? 1.0f - *p0.r : *p0.r;
-    op.out->g = inv0 ? 1.0f - *p0.g : *p0.g;
-    op.out->b = inv0 ? 1.0f - *p0.b : *p0.b;
+    // Perform an RGB combiner replace operation
+    op.out->r = SCALE_CLAMP(PARAM(r, 0));
+    op.out->g = SCALE_CLAMP(PARAM(g, 0));
+    op.out->b = SCALE_CLAMP(PARAM(b, 0));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combRgbMod(CombOpcode &op) {
-    // Perform an RGB combiner modulate operation, assuming it stays within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    op.out->r = r0 * r1;
-    op.out->g = g0 * g1;
-    op.out->b = b0 * b1;
+    // Perform an RGB combiner modulate operation
+    op.out->r = SCALE_CLAMP(PARAM(r, 0) * PARAM(r, 1));
+    op.out->g = SCALE_CLAMP(PARAM(g, 0) * PARAM(g, 1));
+    op.out->b = SCALE_CLAMP(PARAM(b, 0) * PARAM(b, 1));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combRgbAdd(CombOpcode &op) {
-    // Perform an RGB combiner add operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    op.out->r = std::min(1.0f, std::max(0.0f, r0 + r1));
-    op.out->g = std::min(1.0f, std::max(0.0f, g0 + g1));
-    op.out->b = std::min(1.0f, std::max(0.0f, b0 + b1));
+    // Perform an RGB combiner add operation
+    op.out->r = SCALE_CLAMP(PARAM(r, 0) + PARAM(r, 1));
+    op.out->g = SCALE_CLAMP(PARAM(g, 0) + PARAM(g, 1));
+    op.out->b = SCALE_CLAMP(PARAM(b, 0) + PARAM(b, 1));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combRgbAdds(CombOpcode &op) {
-    // Perform an RGB combiner signed add operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    op.out->r = std::min(1.0f, std::max(0.0f, r0 + r1 - 0.5f));
-    op.out->g = std::min(1.0f, std::max(0.0f, g0 + g1 - 0.5f));
-    op.out->b = std::min(1.0f, std::max(0.0f, b0 + b1 - 0.5f));
+    // Perform an RGB combiner signed add operation
+    op.out->r = SCALE_CLAMP(PARAM(r, 0) + PARAM(r, 1) - 0.5f);
+    op.out->g = SCALE_CLAMP(PARAM(g, 0) + PARAM(g, 1) - 0.5f);
+    op.out->b = SCALE_CLAMP(PARAM(b, 0) + PARAM(b, 1) - 0.5f);
 }
 
 template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combRgbInterp(CombOpcode &op) {
-    // Perform an RGB combiner interpolate operation, assuming it stays within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    float r2 = inv2 ? 1.0f - *p2.r : *p2.r, g2 = inv2 ? 1.0f - *p2.g : *p2.g, b2 = inv2 ? 1.0f - *p2.b : *p2.b;
-    op.out->r = r0 * r2 + r1 * (1.0f - r2);
-    op.out->g = g0 * g2 + g1 * (1.0f - g2);
-    op.out->b = b0 * b2 + b1 * (1.0f - b2);
+    // Perform an RGB combiner interpolate operation
+    op.out->r = SCALE_CLAMP(PARAM(r, 0) * PARAM(r, 2) + PARAM(r, 1) * (1.0f - PARAM(r, 2)));
+    op.out->g = SCALE_CLAMP(PARAM(g, 0) * PARAM(g, 2) + PARAM(g, 1) * (1.0f - PARAM(g, 2)));
+    op.out->b = SCALE_CLAMP(PARAM(b, 0) * PARAM(b, 2) + PARAM(b, 1) * (1.0f - PARAM(b, 2)));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combRgbSub(CombOpcode &op) {
-    // Perform an RGB combiner subtract operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    op.out->r = std::min(1.0f, std::max(0.0f, r0 - r1));
-    op.out->g = std::min(1.0f, std::max(0.0f, g0 - g1));
-    op.out->b = std::min(1.0f, std::max(0.0f, b0 - b1));
+    // Perform an RGB combiner subtract operation
+    op.out->r = SCALE_CLAMP(PARAM(r, 0) - PARAM(r, 1));
+    op.out->g = SCALE_CLAMP(PARAM(g, 0) - PARAM(g, 1));
+    op.out->b = SCALE_CLAMP(PARAM(b, 0) - PARAM(b, 1));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combRgbDot3(CombOpcode &op) {
-    // Perform an RGB combiner dot-3 operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    op.out->r = op.out->g = op.out->b = std::min(1.0f, std::max(0.0f, 4.0f * ((r0 - 0.5f)
-        * (r1 - 0.5f) + (g0 - 0.5f) * (g1 - 0.5f) + (b0 - 0.5f) * (b1 - 0.5f))));
+    // Perform an RGB combiner dot-3 operation
+    op.out->r = op.out->g = op.out->b = SCALE_CLAMP(4.0f * ((PARAM(r, 0) - 0.5f) * (PARAM(r, 1) - 0.5f)
+        + (PARAM(g, 0) - 0.5f) * (PARAM(g, 1) - 0.5f) + (PARAM(b, 0) - 0.5f) * (PARAM(b, 1) - 0.5f)));
 }
 
 template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combRgbMuladd(CombOpcode &op) {
-    // Perform an RGB combiner multiply-add operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    float r2 = inv2 ? 1.0f - *p2.r : *p2.r, g2 = inv2 ? 1.0f - *p2.g : *p2.g, b2 = inv2 ? 1.0f - *p2.b : *p2.b;
-    op.out->r = std::min(1.0f, std::max(0.0f, (r0 * r1) + r2));
-    op.out->g = std::min(1.0f, std::max(0.0f, (g0 * g1) + g2));
-    op.out->b = std::min(1.0f, std::max(0.0f, (b0 * b1) + b2));
+    // Perform an RGB combiner multiply-add operation
+    op.out->r = SCALE_CLAMP((PARAM(r, 0) * PARAM(r, 1)) + PARAM(r, 2));
+    op.out->g = SCALE_CLAMP((PARAM(g, 0) * PARAM(g, 1)) + PARAM(g, 2));
+    op.out->b = SCALE_CLAMP((PARAM(b, 0) * PARAM(b, 1)) + PARAM(b, 2));
 }
 
 template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combRgbAddmul(CombOpcode &op) {
-    // Perform an RGB combiner add-multiply operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    float r2 = inv2 ? 1.0f - *p2.r : *p2.r, g2 = inv2 ? 1.0f - *p2.g : *p2.g, b2 = inv2 ? 1.0f - *p2.b : *p2.b;
-    op.out->r = std::min(1.0f, std::max(0.0f, (r0 + r1) * r2));
-    op.out->g = std::min(1.0f, std::max(0.0f, (g0 + g1) * g2));
-    op.out->b = std::min(1.0f, std::max(0.0f, (b0 + b1) * b2));
+    // Perform an RGB combiner add-multiply operation
+    op.out->r = SCALE_CLAMP((PARAM(r, 0) + PARAM(r, 1)) * PARAM(r, 2));
+    op.out->g = SCALE_CLAMP((PARAM(g, 0) + PARAM(g, 1)) * PARAM(g, 2));
+    op.out->b = SCALE_CLAMP((PARAM(b, 0) + PARAM(b, 1)) * PARAM(b, 2));
 }
 
 void GpuRenderSoft::combRgbUnk(CombOpcode &op) {
@@ -755,77 +733,49 @@ void GpuRenderSoft::combRgbUnk(CombOpcode &op) {
 }
 
 template <bool inv0> void GpuRenderSoft::combAReplace(CombOpcode &op) {
-    // Perform an alpha combiner replace operation, assuming it stays within range
-    CombParam &p0 = op.params[0];
-    op.out->a = inv0 ? 1.0f - *p0.a : *p0.a;
+    // Perform an alpha combiner replace operation
+    op.out->a = SCALE_CLAMP(PARAM(a, 0));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combAMod(CombOpcode &op) {
-    // Perform an alpha combiner modulate operation, assuming it stays within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
-    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
-    op.out->a = a0 * a1;
+    // Perform an alpha combiner modulate operation
+    op.out->a = SCALE_CLAMP(PARAM(a, 0) * PARAM(a, 1));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combAAdd(CombOpcode &op) {
-    // Perform an alpha combiner add operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
-    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
-    op.out->a = std::min(1.0f, std::max(0.0f, a0 + a1));
+    // Perform an alpha combiner add operation
+    op.out->a = SCALE_CLAMP(PARAM(a, 0) + PARAM(a, 1));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combAAdds(CombOpcode &op) {
-    // Perform an alpha combiner signed add operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
-    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
-    op.out->a = std::min(1.0f, std::max(0.0f, a0 + a1 - 0.5f));
+    // Perform an alpha combiner signed add operation
+    op.out->a = SCALE_CLAMP(PARAM(a, 0) + PARAM(a, 1) - 0.5f);
 }
 
 template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combAInterp(CombOpcode &op) {
-    // Perform an alpha combiner interpolate operation, assuming it stays within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
-    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
-    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
-    float a2 = inv2 ? 1.0f - *p2.a : *p2.a;
-    op.out->a = a0 * a2 + a1 * (1.0f - a2);
+    // Perform an alpha combiner interpolate operation
+    op.out->a = SCALE_CLAMP(PARAM(a, 0) * PARAM(a, 2) + PARAM(a, 1) * (1.0f - PARAM(a, 2)));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combASub(CombOpcode &op) {
-    // Perform an alpha combiner subtract operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
-    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
-    op.out->a = std::min(1.0f, std::max(0.0f, a0 - a1));
+    // Perform an alpha combiner subtract operation
+    op.out->a = SCALE_CLAMP(PARAM(a, 0) - PARAM(a, 1));
 }
 
 template <bool inv0, bool inv1> void GpuRenderSoft::combADot3(CombOpcode &op) {
-    // Perform an alpha combiner dot-3 operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1];
-    float r0 = inv0 ? 1.0f - *p0.r : *p0.r, g0 = inv0 ? 1.0f - *p0.g : *p0.g, b0 = inv0 ? 1.0f - *p0.b : *p0.b;
-    float r1 = inv1 ? 1.0f - *p1.r : *p1.r, g1 = inv1 ? 1.0f - *p1.g : *p1.g, b1 = inv1 ? 1.0f - *p1.b : *p1.b;
-    op.out->a = std::min(1.0f, std::max(0.0f, 4.0f * ((r0 - 0.5f) *
-        (r1 - 0.5f) + (g0 - 0.5f) * (g1 - 0.5f) + (b0 - 0.5f) * (b1 - 0.5f))));
+    // Perform an alpha combiner dot-3 operation
+    op.out->a = SCALE_CLAMP(4.0f * ((PARAM(r, 0) - 0.5f) * (PARAM(r, 1) - 0.5f) + (PARAM(g,
+        0) - 0.5f) * (PARAM(g, 1) - 0.5f) + (PARAM(b, 0) - 0.5f) * (PARAM(b, 1) - 0.5f)));
 }
 
 template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combAMuladd(CombOpcode &op) {
-    // Perform an alpha combiner multiply-add operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
-    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
-    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
-    float a2 = inv2 ? 1.0f - *p2.a : *p2.a;
-    op.out->a = std::min(1.0f, std::max(0.0f, (a0 * a1) + a2));
+    // Perform an alpha combiner multiply-add operation
+    op.out->a = SCALE_CLAMP((PARAM(a, 0) * PARAM(a, 1)) + PARAM(a, 2));
 }
 
 template <bool inv0, bool inv1, bool inv2> void GpuRenderSoft::combAAddmul(CombOpcode &op) {
-    // Perform an alpha combiner add-multiply operation, and clamp to stay within range
-    CombParam &p0 = op.params[0], &p1 = op.params[1], &p2 = op.params[2];
-    float a0 = inv0 ? 1.0f - *p0.a : *p0.a;
-    float a1 = inv1 ? 1.0f - *p1.a : *p1.a;
-    float a2 = inv2 ? 1.0f - *p2.a : *p2.a;
-    op.out->a = std::min(1.0f, std::max(0.0f, (a0 + a1) * a2));
+    // Perform an alpha combiner add-multiply operation
+    op.out->a = SCALE_CLAMP((PARAM(a, 0) + PARAM(a, 1)) * PARAM(a, 2));
 }
 
 void GpuRenderSoft::combAUnk(CombOpcode &op) {
@@ -1125,9 +1075,9 @@ void GpuRenderSoft::drawTriangle(SoftVertex &a, SoftVertex &b, SoftVertex &c) {
         // Skip over combiners set to simply output the previous color
         combEnd = 5;
         uint8_t &i = combEnd;
-        while (i > 0 && combModes[i][0] == MODE_REPLACE && combModes[i][1] == MODE_REPLACE && combSrcs[i][0] ==
-            COMB_PREV && combSrcs[i][3] == COMB_PREV && combOpers[i][0] == OPER_SRC && combOpers[i][3] == OPER_SRCA)
-            combEnd--;
+        while (i > 0 && combModes[i][0] == MODE_REPLACE && combModes[i][1] == MODE_REPLACE && combSrcs[i][0]
+            == COMB_PREV && combSrcs[i][3] == COMB_PREV && combOpers[i][0] == OPER_SRC && combOpers[i][3]
+            == OPER_SRCA && combScales[i][0] == 1.0f && combScales[i][1] == 1.0f) combEnd--;
 
         // Reset and regenerate the cache
         combCache = {};
@@ -1332,6 +1282,13 @@ void GpuRenderSoft::setCombColor(int i, float *color) {
     combColors[i].g = color[1];
     combColors[i].b = color[2];
     combColors[i].a = color[3];
+}
+
+void GpuRenderSoft::setCombScale(int i, float rgbScale, float aScale) {
+    // Set one of the texture combiner RGB/alpha scales and invalidate the cache
+    combScales[i][0] = rgbScale;
+    combScales[i][1] = aScale;
+    combEnd = -1;
 }
 
 void GpuRenderSoft::setCombBufColor(float *color) {

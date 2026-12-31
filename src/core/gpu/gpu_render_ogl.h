@@ -80,6 +80,7 @@ public:
     void setCombOpers(int i, CombOper *opers);
     void setCombModes(int i, CalcMode *modes);
     void setCombColor(int i, float *color);
+    void setCombScale(int i, float rgbScale, float aScale);
     void setCombBufColor(float *color);
     void setCombBufMask(uint8_t mask);
     void setBlendOpers(BlendOper *opers);
@@ -137,6 +138,7 @@ private:
     GLint combOpersLoc;
     GLint combModesLoc;
     GLint combColorsLoc;
+    GLint combScalesLoc;
     GLint combBufColorLoc;
     GLint combBufMaskLoc;
     GLint alphaFuncLoc;
@@ -188,6 +190,7 @@ private:
         GLint combOpers[12][3] = {};
         GLint combModes[6][2] = {};
         GLfloat combColors[6][4] = {};
+        GLfloat combScales[6][2] = {};
         GLfloat combBufColor[4] = {};
         uint8_t combBufMask = 0;
         TestFunc alphaFunc = TEST_AL;

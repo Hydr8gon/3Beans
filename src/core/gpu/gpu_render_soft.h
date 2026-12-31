@@ -58,6 +58,7 @@ struct CombOpcode {
     void (GpuRenderSoft::*func)(CombOpcode&);
     CombParam params[3];
     SoftColor *out;
+    float scale;
 };
 
 class GpuRenderSoft: public GpuRender {
@@ -80,6 +81,7 @@ public:
     void setCombOpers(int i, CombOper *opers);
     void setCombModes(int i, CalcMode *modes);
     void setCombColor(int i, float *color);
+    void setCombScale(int i, float rgbScale, float aScale);
     void setCombBufColor(float *color);
     void setCombBufMask(uint8_t mask);
     void setBlendOpers(BlendOper *opers);
@@ -153,6 +155,7 @@ private:
     CombOper combOpers[6][6] = {};
     CalcMode combModes[6][2] = {};
     SoftColor combColors[6] = {};
+    float combScales[6][2] = {};
     SoftColor combBufColor = {};
     uint8_t combBufMask = 0;
     BlendOper blendOpers[4] = {};
